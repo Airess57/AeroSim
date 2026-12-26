@@ -34,7 +34,7 @@ npm test
 
 Open **dist/index.html** to play locally. The build bundles models, fonts, textures and audio into one page. The shared leaderboard requires a running API.
 
-For a local API preview with a temporary SQLite test database, run the following commands and open http://127.0.0.1:8482/ afterwards.
+For a local API preview with a temporary SQLite test database, run the following commands and open http://127.0.0.1:8482/ afterwards.https://aerosim-az.vercel.app/
 
 ~~~sh
 node publish.cjs
