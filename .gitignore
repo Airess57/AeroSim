@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.sqlite*
+.sites-runtime/
+.sites-checkout/
+
+.env*
+!.env.example
+.openai/
+.vercel/
+*.pem
+*.key
+*.log
+.DS_Store
