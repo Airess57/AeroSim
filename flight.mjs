@@ -76,8 +76,19 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   f.rollRate=0;
   if(f.touch){
    const elapsed=f.t-f.touch.t;
+   // Elevator authority fades as the mains slow down and the nose settles.
+   const authority=smooth((f.v/f.touch.v-.63)/.28);
+   const back=brake?0:smooth((up-.35)/.65)*authority;
+   if(!f.noseDown&&back>0){
+    f.pitch+=dt*back*(j?.082:.106);
+    if(f.pitch*180/Math.PI>=11.5){
+     f.tailAngle=f.pitch*180/Math.PI;f.end='tail';f.butter=false;return
+    }
+   }
    const settle=smooth((elapsed-(j?.63:.38))/(j?1.94:1.32));
-   f.pitch=f.touch.pitch*(1-settle)
+   const lower=(1-back)*Math.max(settle,clamp(-up,0,1));
+   f.pitch=Math.max(0,f.pitch-lower*dt*(j?.171:.24));
+   if(f.pitch===0&&elapsed>.12)f.noseDown=true
   }f.roll=damp(f.roll,0,4,dt);
   f.spoiler=damp(f.spoiler,j&&f.v>10?1:0,2.8,dt);
  }
@@ -89,16 +100,21 @@ export function step(f,keys,dt,stick={x:0,y:0}){
  if(!f.ground&&f.h<=0){
   f.h=0;
   f.touch={angle:f.pitch*180/Math.PI,bank:f.roll,drift:clamp(f.vx*.6,-2,2),pitch:Math.max(0,f.pitch),x:f.x,v:f.v,g:1-f.vy/(9.81*(j?.32:.24)),sink:-f.vy,offset:Math.abs(f.x),s:f.s,t:f.t};
+  // Game limits in m/s. Excess forward speed reduces the remaining impact margin.
+  const fastLimit=j===2?74:j?83:43;
+  const overspeed=smooth((f.v-fastLimit*.94)/(fastLimit*.13));
+  const gearLimit=(j===2?3.85:j?4.8:4)*(1-.36*overspeed);
   if(Math.abs(f.roll)>(j?.205:.30))f.end='wing';
   else if(f.s<0) f.end='short';
   else if(Math.abs(f.x)>17) f.end='outside';
   else if(f.touch.angle>=11.5)f.end='tail';
-  else if(f.touch.sink >= (j===2?3.85:j?4.8:4)){
+  else if(f.touch.sink>=gearLimit||f.v>=fastLimit*1.055){
+   f.gearSpeed=f.v>=fastLimit;
    f.skid=clamp(f.v/19,1.9,3.55);
    f.ground=true;f.vy=0;f.throttle=0;f.vx=0;f.stall=false;
    return
   }
-  else if(f.v>(j===2?74:j?83:43)) f.end='fast';
+  else if(f.v>fastLimit) f.end='fast';
   else {f.pitch=f.touch.pitch;f.hard=f.touch.sink>=(j===2?2.3:j?3.15:2.65);f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
  }
  if(f.ground){

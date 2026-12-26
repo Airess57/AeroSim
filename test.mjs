@@ -188,3 +188,24 @@ for(const jet of [false,true,2]){
  assert.equal(f.end,'tail');assert(f.touch.angle>=11.5);
  const g={...initial(jet),x:0,s:100,h:.001,vy:-6};step(g,new Set(),1/90);assert(g.skid&&!g.end);while(!g.end&&g.t<10){const s=g.s,v=g.v;step(g,new Set(),1/90);assert(g.s>=s&&g.v<=v)}assert.equal(g.end,'gear');assert(g.s>120&&g.v===0)
 }
+
+for(const jet of [false,true,2]){
+ const limit=jet===2?74:jet?83:43;
+ function land(v,sink=1){
+  const f={...initial(jet),x:0,s:100,h:.001,vy:-sink,v,pitch:.139};
+  step(f,new Set(),1/90);return f
+ }
+ const fast=land(limit*1.08);
+ assert(fast.skid&&fast.gearSpeed);
+ const sink=jet===2?3:jet?3.7:3.1;
+ assert(!land(limit*.85,sink).skid);
+ assert(land(limit*1.025,sink).skid);
+ for(const input of ['neutral','KeyS','KeyW','touch']){
+  const f=land(limit*.85);
+  for(let n=0;n<300&&!f.end;n++)step(f,new Set([input]),1/90,{x:0,y:input==='touch'?1:0});
+  if(input==='KeyW'||input==='touch'){
+   assert.equal(f.end,'tail');assert(f.tailAngle>=11.5&&f.touch.angle<10);
+  }else assert(!f.end&&f.pitch===0)
+ }
+}
+console.log('Main gear speed, sink rate, delayed tail strike and recovery passed')

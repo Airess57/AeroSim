@@ -312,8 +312,8 @@ function outcomeText(){
   course:t('Zolaqdan uzaqlaşdın. Mərkəz işıqlarını izlə.','You flew off course. Follow the approach lights.'),
   short:t('Zolağa çatmamış yerə dəydin.','You hit the ground before the runway.'),
   outside:t('Zolaqdan kənara endin.','You touched down outside the runway.'),
-  tail:t('Quyruq zolağa dəydi. Enişdə burun çox yuxarı idi.','The tail struck the runway. The nose was too high at touchdown.'),
-  gear:t('Zərbədən şassi sındı. Yerə toxunmazdan əvvəl enmə sürətini azalt.','The landing gear collapsed on impact. Reduce your descent rate before touchdown.'),
+  tail:f.tailAngle?t('Əsas təkərlər yerə dəyəndən sonra burun çox qalxdı və quyruq zolağa sürtündü.','The tail scraped the runway after main gear contact.'):t('Quyruq zolağa dəydi. Enişdə burun çox yuxarı idi.','The tail struck the runway. The nose was too high at touchdown.'),
+  gear:f.gearSpeed?t('Yüksək sürətdə əsas şassi zərbəyə tab gətirmədi.','Main gear collapsed during a high-speed touchdown.'):t('Zərbədən şassi sındı. Yerə toxunmazdan əvvəl enmə sürətini azalt.','The landing gear collapsed on impact. Reduce your descent rate before touchdown.'),
   fast:t('Sürət çox yüksək idi. 66 kt ilə yaxınlaş.','You landed too fast. Approach at 66 kt.'),
   excursion:t('Zolaqdan çıxdın. Əyləci basarkən mərkəz xəttini izlə.','You veered off the runway. Follow the centerline while braking.')
  };
@@ -336,7 +336,7 @@ function outcomeText(){
    [t('Mərkəzdən','Offset'),d.offset.toFixed(1)+' m'],
    [t('Eniş sürəti','Airspeed'),Math.round(d.v*1.94384)+' kt'],
    [t('Toxunma nöqtəsi','Touchdown'),Math.round(d.s)+' m'],
-   f.end==='tail'?[t('Burun bucağı','Pitch at touchdown'),Math.round(d.angle)+'°']:
+   f.end==='tail'?[t('Burun bucağı','Pitch at tail strike'),Math.round(f.tailAngle??d.angle)+'°']:
    f.skid?[t('Sürünmə məsafəsi','Slide distance'),Math.round(f.s-d.s)+' m']:
    [t('Əyləc məsafəsi','Braking dist.'),f.brakeStart==null?'—':Math.round(f.s-f.brakeStart)+' m']
   ];
@@ -460,7 +460,7 @@ function hud(){
  }
  $('hint').hidden=!hints;if(!hints)return;
  let text=t('Mərkəz xəttini izlə  ·  66 kt','Follow the centerline  ·  66 kt');
- if(ground)text=t('Əyləci basılı saxla  ·  ↓ / Space','Hold the brake  ·  ↓ / Space');
+ if(ground&&f.pitch>.145&&!f.skid)text=t('Burnu endir  ·  S','Lower the nose  ·  S');else if(ground)text=t('Əyləci basılı saxla  ·  ↓ / Space','Hold the brake  ·  ↓ / Space');
  else if(kt<(jet===2?102:jet?115:53))text=t('↑ ilə qazı artır','Increase throttle  ·  ↑');
  else if(kt>(jet===2?138:jet?155:78))text=t('↓ ilə qazı azalt','Reduce throttle  ·  ↓');
  else if(h<(jet?6.1:4.6))text=t('W  Yumşaq eniş üçün basılı saxla','W  Hold to flare');
