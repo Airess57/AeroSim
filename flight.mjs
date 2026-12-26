@@ -2,8 +2,8 @@ import {wingHit} from './collision.mjs';
 // SI coordinates. s increases down the centerline from the threshold.
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 export const goal=jet=>jet===2?400:jet?453:205;
-export const initial=(jet=false,side=1,entry=0)=>({jet,side,entry,gear:jet===2&&entry?0:1,gearDown:!(jet===2&&entry),passes:0,
- x:entry?side*((jet===2?27:jet?19:11)+entry*2):jet===2?32*side:4,s:jet===2?-1080:jet?-1240:-820,h:jet===2?64:jet?74:49,vy:jet===2?-3.26:jet?-3.71:-1.78,vx:entry?side*(jet?1.8:1.15)*entry:0,v:jet===2?62.25:jet?71:34,roll:entry?side*.022*entry:0,rollRate:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
+export const initial=(jet=false,side=1,entry=0)=>({jet,side,entry,gear:1,
+ x:entry?side*((jet===2?27:jet?19:11)+entry*2):jet===2?32*side:4,s:jet===2?-1080:jet?-1240:-820,h:jet===2?64:jet?74:49,vy:jet===2?-3.26:jet?-3.71:-1.78,vx:entry?side*(jet?1.8:1.15)*entry:0,v:jet===2?62.25:jet?71:34,roll:entry?side*.022*entry:0,rollRate:0,pitchDrive:0,pitchHold:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
 const damp=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-dt*k));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 export function step(f,keys,dt,stick={x:0,y:0}){
@@ -22,23 +22,6 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   return
  }
  const j=f.jet;
- if(!f.ground&&!f.bouncing&&!f.go&&keys.has('KeyT')&&f.h>0)f.go=dt;
- if(f.go){
-  f.t+=dt;f.go+=dt;f.throttle=100;f.power=damp(f.power,100,1.7,dt);
-  f.roll=damp(f.roll,0,3,dt);f.vx=damp(f.vx,0,2,dt);
-  f.pitch=damp(f.pitch,.18,2,dt);f.vy=damp(Math.max(f.vy,0),j?9:5,2,dt);
-  f.h+=f.vy*dt;f.s+=f.v*dt;f.stall=false;
-  if(f.go>=6){
-   const next=initial(j,f.side,f.entry),passes=f.passes+1;
-   Object.assign(f,next,{t:f.t,go:0,passes,pull:0,sweep:0});
-  }
-  return
- }
- if(j===2&&!f.ground&&!f.bouncing){
-  if(keys.has('KeyG')&&!f.gHeld)f.gearDown=!f.gearDown;
-  f.gHeld=keys.has('KeyG');
-  f.gear=clamp(f.gear+(f.gearDown?1:-1)*dt/3,0,1)
- }
  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
  const side=clamp(stick.x+axis('KeyD','KeyA'),-1,1), up=clamp(stick.y+axis('KeyW','KeyS'),-1,1);
  const rate=j===2?2.25:j?1.95:2.9;
@@ -84,8 +67,20 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   // Sustained full back pressure in the flare raises the tail-strike risk.
   f.pull=f.h<6.2&&up>.92?(f.pull||0)+dt:0;
   const overpull=.124*smooth((f.pull-(j?3.7:6.05))/1.08);
-  f.pitch=damp(f.pitch,overpull+(j?.025:0)+f.elev*(j?.088:.119)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
-  const lift=f.elev>0?f.elev*(j?5.1-4.0*flare:3.55-2.31*flare):f.elev*(j?5:3.55);
+  // Two lag stages let pitch keep building after a brief pull. A forward
+  // command unloads the elevator and arrests the rise before pitching down.
+  const tau=j===2?.54:j?.57:.66;
+  const forward=Math.max(0,-up);
+  if(forward>0&&f.pitchHold>.055)f.counter=true;
+  if(f.counter&&f.pitchHold<.002&&f.pitchDrive<.002)f.counter=false;
+  f.pitchDrive=damp(f.pitchDrive,Math.max(0,up)-(f.counter?.53*forward:0),tau,dt);
+  f.pitchHold=damp(f.pitchHold,f.pitchDrive,tau,dt);
+  const response=clamp(f.pitchHold*7.35,-.25,1.28);
+  const pulled=Math.max(0,f.elev);
+  const nearLift=pulled+(1-pulled)*response*(j?2.86:1.72);
+  const nose=response*(1-flare)+flare*(pulled+(1-pulled)*response*.86)+(f.counter?0:Math.min(0,f.elev));
+  f.pitch=damp(f.pitch,overpull+(j?.025:0)+nose*(j?.088:.119)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
+  const lift=(1-flare)*response*(j?7.18:4.1)+flare*nearLift*(j?1.1:1.24)+(f.counter?0:Math.min(0,f.elev))*(j?5:3.55);
   const bankSink=(j?11:3.5)*Math.max(0,.985-Math.cos(f.roll));
   const target=(j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+climbPower*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
   f.vy=damp(f.vy,target,j?2.05:2.4,dt);
@@ -135,9 +130,8 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   else if(f.s<0) f.end='short';
   else if(Math.abs(f.x)>17) f.end='outside';
   else if(f.touch.angle>=11.5)f.end='tail';
-  else if(f.gear<.999||f.touch.sink>=gearLimit||f.v>=fastLimit*1.055){
-   f.belly=f.gear<.999;
-   f.brokenSide=!f.belly&&Math.abs(f.roll)>.06?Math.sign(f.roll):0;
+  else if(f.touch.sink>=gearLimit||f.v>=fastLimit*1.055){
+   f.brokenSide=Math.abs(f.roll)>.06?Math.sign(f.roll):0;
    f.gearSpeed=f.v>=fastLimit;
    f.skid=clamp(f.v/19,1.9,3.55);
    f.ground=true;f.vy=0;f.throttle=0;f.vx=0;f.stall=false;
@@ -165,7 +159,6 @@ export function cues(){
  let next=0,lastStall=-10,retard=false;
  return f=>{
   const events=[];
-  if(f.go){next=0;retard=false;return events}
   if(f.vy>0){
    while(next>0&&f.h*3.28084>levels[next-1]+4)next--;
    if(f.h>9)retard=false;

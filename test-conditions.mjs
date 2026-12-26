@@ -24,24 +24,17 @@ for(const jet of [false,true,2]){
  }
  const f={...initial(jet,1,1),windKt:4,map:4,precip:1},log=[];
  for(let n=0;!f.end&&n<8000;n++){
-  const bits=n===50?256:n===660?128:f.ground?64:0;
+  const bits=f.ground?64:0;
   const x=Math.max(-1,Math.min(1,-f.x*.05-f.vx*.16-f.roll*2.1));
   log.push([1/90,bits,x,0,f.throttle]);
-  step(f,new Set(bits?[bits===256?'KeyT':bits===128?'KeyG':'Space']:[]),1/90,{x,y:0});
-  if(n===300)assert(f.go&&f.vy>0);
+  step(f,new Set(bits?['Space']:[]),1/90,{x,y:0});
+
  }
- assert.equal(f.passes,1);assert.equal(f.end,'ok');assert.equal(verify(jet,true,log,4,4,1,1,1)[0],f.score)
+ assert.equal(f.end,'ok');assert.equal(verify(jet,true,log,4,4,1,1,1)[0],f.score)
 }
-assert.equal(initial(2,1,1).gearDown,false);
-for(const j of [true,false,2]){
- const f=initial(j,1,1);
- advance(f,'KeyG');
- for(let n=0;n<280;n++)advance(f);
- assert.equal(f.gear,1);
- advance(f,'KeyG');
- for(let n=0;n<280;n++)advance(f);
- assert.equal(f.gear,j===2?0:1)
+for(const j of [false,true,2]){
+ const f=initial(j,1,1),normal={...f};
+ for(let n=0;n<280;n++){advance(f,'KeyG','KeyT');advance(normal)}
+ assert.deepEqual(f,normal);assert.equal(f.gear,1)
 }
-const g={...initial(2,1,1),x:0,s:100,h:.01};
-advance(g);assert(g.belly&&g.skid);
-console.log('Bounce, rain, crosswind, gear, damage and ranked second approaches passed')
+console.log('Bounce, rain, wind, fixed gear and ranked approaches passed')

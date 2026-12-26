@@ -265,10 +265,7 @@ nav .lang{gap:7px;width:auto;padding:0 13px;font-size:13px;color:#b5c4d6}
 #playing progress{pointer-events:none}
 
 #cockpit{background:none!important}#cockpit .hood{display:none}
-#ops{position:absolute;left:12px;top:calc(var(--top) + var(--sz) + 9px);display:grid;gap:6px;pointer-events:auto}
-#ops button,#advisory{background:#101c2fe8;border:1px solid #ffffff40;color:white;font:800 clamp(11px,1vw,15px) Text;border-radius:10px;padding:9px 12px;touch-action:manipulation}
-#ops button[hidden],#ops[hidden]{display:none}
-#ops #gearCmd{color:#ffbe51}#ops #gearCmd.locked{color:#5effbb}
+#advisory{background:#101c2fe8;border:1px solid #ffffff40;color:white;font:800 clamp(11px,1vw,15px) Text;border-radius:10px;padding:9px 12px;touch-action:manipulation}
 #advisory{position:absolute;left:50%;transform:translateX(-50%);bottom:29%;color:#ffd384;pointer-events:none;text-align:center}
-#circuit{position:absolute;inset:0;pointer-events:none;background:#071223;opacity:0;transition:opacity .32s}
-@media(max-height:480px){#ops{display:flex;gap:4px;left:6px}#ops button{padding:6px;font-size:10px}#advisory{bottom:33%;font-size:10px}}
+
+@media(max-height:480px){#advisory{bottom:33%;font-size:10px}}
