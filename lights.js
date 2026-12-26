@@ -2,7 +2,7 @@ import * as T from 'three';
 import {clamp} from './flight.mjs';
 
 // Runway lights share one draw call. Preserve small points of light at a distance.
-export function lights(scene,plane,jet){
+export function lights(scene,plane,jet,gulf){
  const points=[],colors=[],sizes=[],kinds=[],papi=[];
  function add(x,y,z,color,size,kind=0){
   points.push(x,y,z);colors.push(...new T.Color(color).toArray());sizes.push(size);kinds.push(kind);
@@ -70,19 +70,19 @@ export function lights(scene,plane,jet){
   const sprite=new T.Sprite(m);sprite.position.set(x,y,z);sprite.scale.setScalar(size);sprite.renderOrder=5;parent.add(sprite);return sprite;
  }
  const aircraftLights=[];
- for(const [craft,isJet] of [[plane,false],[jet,true]]){
- const strobe=[],size=isJet?3.15:1;
- const wingX=isJet?17.38:5.53,wingY=isJet?1.09:.955,wingZ=isJet?5.59:.23;
+ for(const [craft,isJet] of [[plane,false],[jet,true],[gulf,2]]){
+ const strobe=[],biz=isJet===2,size=biz?2.32:isJet?3.15:1;
+ const wingX=biz?13.7:isJet?17.38:5.53,wingY=biz?.5:isJet?1.09:.955,wingZ=biz?6.12:isJet?5.59:.23;
  for(let side of [-1,1]){
   const x=side*wingX, color=side<0?0xff1710:0x00ff6a;
   glow(craft,x,wingY,wingZ,color,.64*size);
   glow(craft,x,wingY,wingZ,0xfffce8,.16*size);
   strobe.push(glow(craft,x,wingY,wingZ+.1,0xe0f2ff,.82*size));
  }
- const tz=isJet?18.91:4.82,ty=isJet?1.1:.21;
+ const tz=biz?14.7:isJet?18.91:4.82,ty=biz?.56:isJet?1.1:.21;
  glow(craft,0,ty,tz,0xfff7d6,.65*size);
  glow(craft,0,ty,tz,0xffffff,.26*size);
- const beacon=glow(craft,0,isJet?2.075:1.94,isJet?0:4.75,0xff1b0b,.7*size);
+ const beacon=glow(craft,0,biz?1.32:isJet?2.075:1.94,isJet?0:4.75,0xff1b0b,.7*size);
  aircraftLights.push({strobe,beacon});
  }
  const fire=new T.Group();scene.add(fire);
@@ -100,8 +100,8 @@ export function lights(scene,plane,jet){
  }
  return (f,renderer,dusk,impact)=>{
   const t=f.t;
-  const {strobe,beacon}=aircraftLights[f.jet?1:0];
-  geo.setDrawRange(0,[1,2,3,6,7].includes(f.map)?airfieldStart:sizes.length);runway.scale.z=(f.jet?2:1)*(f.map===2?.75:1);
+  const {strobe,beacon}=aircraftLights[+f.jet];
+  geo.setDrawRange(0,[1,2,3,6,7].includes(f.map)?airfieldStart:sizes.length);runway.scale.z=(f.jet===true?2:1)*(f.map===2?.75:1);
   fire.scale.setScalar(f.jet?3.2:1);
   uniforms.time.value=t;uniforms.height.value=renderer.domElement.height;uniforms.fade.value=dusk?1:.84;
   const angle=Math.atan2(f.h+1.2,Math.max(1,(f.jet?250:125)-f.s))*180/Math.PI;

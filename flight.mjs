@@ -1,14 +1,14 @@
 // SI coordinates. s increases down the centerline from the threshold.
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-export const goal=jet=>jet?453:205;
-export const initial=(jet=false)=>({jet,x:4,s:jet?-1240:-820,h:jet?74:49,vy:jet?-3.71:-1.78,vx:0,v:jet?71:34,roll:0,rollRate:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
+export const goal=jet=>jet===2?400:jet?453:205;
+export const initial=(jet=false)=>({jet,x:4,s:jet===2?-1080:jet?-1240:-820,h:jet===2?64:jet?74:49,vy:jet===2?-3.26:jet?-3.71:-1.78,vx:0,v:jet===2?62.25:jet?71:34,roll:0,rollRate:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
 const damp=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-dt*k));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 export function step(f,keys,dt,stick={x:0,y:0}){
  if(f.end)return;
  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
  const side=clamp(stick.x+axis('KeyD','KeyA'),-1,1), up=clamp(stick.y+axis('KeyW','KeyS'),-1,1);
- const j=f.jet,rate=j?1.95:2.9;
+ const j=f.jet,rate=j===2?2.25:j?1.95:2.9;
  f.t+=dt;
  f.ail=damp(f.ail,f.ground?0:side,rate*2.7,dt);
  f.elev=damp(f.elev,f.ground?0:up,rate*2.5,dt);
@@ -19,7 +19,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
  f.rudder=damp(f.rudder,side,3.5,dt);
  if(!f.ground){
   // Command roll rate. Let angular momentum decay before changing direction.
-  const maxRate=j?.44:.51, limit=j?1.14:.92;
+  const maxRate=j===2?.48:j?.44:.51, limit=j?1.14:.92;
   const command=f.ail*(.72+.28*f.ail*f.ail);
   const level=clamp(-f.roll*(j?1.18:1.52),-maxRate,maxRate);
   const restoring=1-smooth(Math.abs(f.ail)/.32);
@@ -30,15 +30,15 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   // Lateral travel builds after the bank, including during a reversal.
   f.vx=damp(f.vx,Math.sin(f.roll)*(j?15:11)+f.wind*.032,j?.87:1.13,dt);
   const extra=(f.power-45)/55, flare=smooth(((j?9:5.8)-f.h)/(j?3:1.6));
-  f.v=damp(f.v,(j?71:34)+extra*(j?25:13)-f.elev*(j?4:2.6),j?.26:.42,dt);
-  const minimum=(j?56:25.7)+Math.abs(f.roll)*4;
+  f.v=damp(f.v,(j===2?62.25:j?71:34)+extra*(j?25:13)-f.elev*(j?4:2.6),j?.26:.42,dt);
+  const minimum=(j===2?49:j?56:25.7)+Math.abs(f.roll)*4;
   f.stall=f.v<minimum+(f.stall?1.4:0);
   if(f.stall)f.roll+=Math.sin(f.t*7)*.045*dt;
   const sink=Math.max(0,minimum-f.v)*.75;
   f.pitch=damp(f.pitch,(j?.025:0)+f.elev*(j?.088:.119)+extra*.037+flare*.025-Math.min(.09,sink*.017),rate,dt);
   const lift=f.elev>0?f.elev*(j?5.1-4.0*flare:3.55-2.31*flare):f.elev*(j?5:3.55);
   const bankSink=(j?11:3.5)*Math.max(0,.985-Math.cos(f.roll));
-  const target=(j?-3.71+1.7*flare:-1.78)+extra*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
+  const target=(j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+extra*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
   f.vy=damp(f.vy,target,j?2.05:2.4,dt);
   f.h+=f.vy*dt;
  }else{
@@ -53,7 +53,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   f.spoiler=damp(f.spoiler,j&&f.v>10?1:0,2.8,dt);
  }
  f.s+=dt*(f.v-(f.ground?0:f.wind*.30));f.x+=dt*f.vx;
- if(f.s>(j?2400:1200)*(f.map===2?.75:1)){f.end='overrun';return}
+ if(f.s>(j===true?2400:1200)*(f.map===2?.75:1)){f.end='overrun';return}
  if(Math.abs(f.x)>52){f.end='course';return}
  if(!f.ground&&f.h<=0){
   f.h=0;
@@ -61,8 +61,8 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   if(Math.abs(f.roll)>(j?.205:.30))f.end='wing';
   else if(f.s<0) f.end='short';
   else if(Math.abs(f.x)>17) f.end='outside';
-  else if(f.vy < (j?-3.15:-2.65)) f.end='hard';
-  else if(f.v>(j?83:43)) f.end='fast';
+  else if(f.vy < (j===2?-2.9:j?-3.15:-2.65)) f.end='hard';
+  else if(f.v>(j===2?74:j?83:43)) f.end='fast';
   else {f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
  }
  if(f.ground){

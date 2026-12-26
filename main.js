@@ -12,10 +12,11 @@ const t=(az,english)=>en?english:az;
 const upper=str=>str.toLocaleUpperCase(en?'en':'az');
 const keys=new Set(), stick={x:0,y:0};
 let f,draw,mode='home',dialog='',first=false,last=0,raf=0,record=[],braking=false,attempt=0;
-let jet=read('jet',false),sound=false,heightUntil=0,alertUntil=0,resultTime=0;
-const modelName=()=>jet?'Airbus A320':'Cessna 172';
+let jet=read('fleet3',2),sound=false,heightUntil=0,alertUntil=0,resultTime=0;
+const approach=()=>jet===2?121:jet?138:66;
+const modelName=()=>jet===2?'Gulfstream G550':jet?'Airbus A320':'Cessna 172';
 function selectAircraft(value){
- jet=value;store('jet',jet);translate()
+ jet=value;store('fleet3',jet);translate()
 }
 const hangar=()=>t('Anqar','Hangar');
 const rank=()=>t('Sıralama','Rankings');
@@ -85,16 +86,18 @@ function translate(){
  q('.helptext').textContent=controls();label('help',controls());
  label('full',document.fullscreenElement?t('Tam ekrandan çıx','Exit fullscreen'):t('Tam ekran','Fullscreen'));
  q('article .over').textContent=t('SINAQ UÇUŞU','TEST FLIGHT');
- q('article p').textContent=t('Təyyarəni zolağın mərkəzinə yumşaq endir və mümkün qədər qısa məsafədə saxla.','Land gently on the centerline and stop as close to the runway threshold as you can.');
+ $('locale').value=en?'EN':'AZ';
+ q('article p').textContent=jet===2?t('İki arxa mühərrikli biznes jeti. Enişə erkən hazırlaş və sürəti sabit saxla.','A long-range business jet with twin rear engines. Set up early and hold a steady approach.'):jet?t('İki mühərrikli sərnişin təyyarəsi. Enişdən sonra əks dartıdan istifadə et.','A twin-engine airliner. Use reverse thrust after touchdown.'):t('Təyyarəni zolağın mərkəzinə yumşaq endir və mümkün qədər qısa məsafədə saxla.','Land gently on the centerline and stop as close to the runway threshold as you can.');
  const group=(sel,values)=>document.querySelectorAll(sel).forEach((el,i)=>el.textContent=values[i]);
- group('.specs small',t(['Çətinlik','Yaxınlaşma','Qanad açımı'],['Difficulty','Approach','Wingspan']));
- $('home').classList.toggle('airbus',jet);q('article h1').textContent=modelName();
- $('trainer').setAttribute('aria-pressed',!jet);$('airliner').setAttribute('aria-pressed',jet);
+ group('.specs small',t(['Çətinlik','Yaxınlaşma','Qanad açımı','Zolaq'],['Difficulty','Approach','Wingspan','Runway']));
+ $('home').classList.toggle('airbus',jet===true);$('home').classList.toggle('g550',jet===2);q('article h1').textContent=modelName();
+ $('trainer').setAttribute('aria-pressed',!jet);$('airliner').setAttribute('aria-pressed',jet===true);$('gulf').setAttribute('aria-pressed',jet===2);
  $('fleet').setAttribute('aria-label',t('Təyyarə seçimi','Aircraft selection'));
  set('sound',t('Səs · ','Sound · ')+(sound?t('Açıq','On'):t('Bağlı','Off')));
- q('.specs>div:nth-child(2) strong').textContent=jet?'138 kt':'66 kt';
- q('.specs>div:nth-child(3) strong').textContent=jet?'35.8 m':'11 m';
- set('easy',jet?t('Orta','Medium'):t('Asan','Easy'));set('startLabel',startText());
+ q('.specs>div:nth-child(2) strong').textContent=approach()+' kt';
+ set('runLength',jet===true?'2 400 m':'1 200 m');
+ q('.specs>div:nth-child(3) strong').textContent=jet===2?t('28,5 m','28.5 m'):jet?t('35,8 m','35.8 m'):'11 m';
+ set('easy',jet===2?t('Çətin','Hard'):jet?t('Orta','Medium'):t('Asan','Easy'));set('startLabel',startText());
  group('footer small',t(['Məkan','Eniş zolağı','Günün vaxtı','Külək'],['Location','Runway','Time of day','Wind']));
  group('footer b',[picker.places()[setup.map],setup.map===2?(jet?'09 · 1 800 m':'09 · 900 m'):jet?'09  ·  2 400 m':'09  ·  1 200 m',weather(),windText()]);
  group('#tele small',t(['SÜRƏT','HÜND.','V/S','KÜLƏK'],['SPEED','ALT','V/S','WIND']));
@@ -151,7 +154,7 @@ function renderPanel(){
   }
   const today=daily().data.top;
   heading=rank();msg=today.length?modelName()+t(' · Bu gün bu brauzerdə ən yaxşı 5 eniş',' · Today’s top 5 on this browser'):t('İlk uğurlu enişindən sonra nəticən burada görünəcək.','Complete your first landing to appear here.');
-  rows=today.map((r,i)=>['#'+(i+1)+'   ·   '+(r.jet?'A320':'C172')+'   ·   '+r.id+'   ·   '+r.dist+' m',r.score+' / 100']);break;
+  rows=today.map((r,i)=>['#'+(i+1)+'   ·   '+(r.jet===2?'G550':r.jet?'A320':'C172')+'   ·   '+r.id+'   ·   '+r.dist+' m',r.score+' / 100']);break;
  }
  case 'error':
   heading=t('3D görüntü açılmadı','3D view unavailable');msg=t('WebGL 2 dəstəyi olan brauzerdə yenidən yoxla.','Try a browser with WebGL 2 support.');action=home;
@@ -177,7 +180,7 @@ function home(){stop();changeMode('home');translate()}
 let ils=false,dayRun=null;
 function daily(){
  const now=baku(),date=now.toISOString().slice(0,10),id=Math.floor(+now/86400000);
- const key='daily-'+(jet?'jet':'prop');
+ const key='daily-'+(jet===2?'gulf':jet?'jet':'prop');
  let data=read(key,null);
  if(!data||data.date!==date)data={date,number:id%365+1,tries:0,top:[]};
  return {data,key}
@@ -192,12 +195,12 @@ function briefing(){
  $('showJet').hidden=!jet;set('showJet',t('3D baxış','3D view'));
  set('backHome','← '+upper(hangar()));
  set('bSound',$('sound').textContent);$('bSound').setAttribute('aria-pressed',sound);
- set('typeName',modelName().toUpperCase()+'   /   RWY 09   ·   '+(jet?'138':'66')+' KT');
+ set('typeName',modelName().toUpperCase()+'   /   RWY 09   ·   '+approach()+' KT');
  $('mission').innerHTML=t('Zolağın mərkəzinə yumşaq en. Tam xal üçün ilk <strong>'+goal(jet)+' m</strong> daxilində dayan.','Land gently on the centerline. For full points, stop within the first <strong>'+goal(jet)+' m</strong>.');
  const fields=[upper(hangar()),t('TARİX','DATE'),t('YENİ UÇUŞA','NEXT FLIGHT')];
  const values=['#'+data.number,now.getUTCDate()+' '+t('YAN FEV MAR APR MAY İYN İYL AVQ SEN OKT NOY DEK','JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC').split(' ')[now.getUTCMonth()],clockText()];
  document.querySelectorAll('#dayRow div').forEach((el,i)=>{el.children[0].textContent=fields[i];el.children[1].textContent=values[i]});
- set('aptName',picker.places()[setup.map]+' · '+(jet?2400:1200)*(setup.map===2?.75:1)+' m');
+ set('aptName',picker.places()[setup.map]+' · '+(jet===true?2400:1200)*(setup.map===2?.75:1)+' m');
  set('mapChange',t('Uçuş şəraitini dəyiş','Change conditions'));
  set('day',t('Vaxt · ','Time · ')+weather());set('windMode',t('Külək · ','Wind · ')+windText());
  set('tries',weather()+t(['',' · Yağış',' · Qar'],['',' · Rain',' · Snow'])[setup.precip]+'   ·   '+t('Bu gün '+data.tries+' cəhd',data.tries+(data.tries===1?' attempt today':' attempts today')));
@@ -227,7 +230,8 @@ bind('leaveJet',start);
 bind('showJet',()=>{
  changeMode('inspect');
  const orbit={az:-2.22,el:.197,zoom:1.02};
- f={...initial(true),x:0,h:0,s:520,pitch:0,v:0,power:0,ground:true,inspect:orbit};
+ f={...initial(jet),...conditions(),x:0,h:0,s:520,pitch:0,v:0,power:0,ground:true,inspect:orbit};
+ $('modelHeading').innerHTML=jet===2?'GULFSTREAM <span>G550</span>':'AIRBUS <span>A320</span>';
  const pane=$('inspection');
  set('leaveJet',t('← Geri','← Back'));
  let auto=false,pointer=null,prev=performance.now();
@@ -302,7 +306,7 @@ function outcomeText(){
  };
  set('attempt',t('UÇUŞ  ·  CƏHD ','FLIGHT  ·  ATTEMPT ')+dayRun.data.tries+'     /     '+modelName().toUpperCase());
  set('verdict',ok?t('UĞURLU ENİŞ','LANDED'):t('ENİŞ ALINMADI','LANDING FAILED'));
- set('reason',ok?f.score+t(' / 100 xal  ·  Dayanma məsafəsi ',' / 100 points  ·  Stopped at ')+Math.round(f.s)+' m':reasons[f.end].replace('66 kt',jet?'138 kt':'66 kt').replace('13 ',jet?'20 ':'13 '));
+ set('reason',ok?f.score+t(' / 100 xal  ·  Dayanma məsafəsi ',' / 100 points  ·  Stopped at ')+Math.round(f.s)+' m':reasons[f.end].replace('66 kt',approach()+' kt').replace('13 ',jet?'20 ':'13 '));
  const data=$('landingData');data.replaceChildren();data.hidden=!f.touch;
  $('summary').hidden=ok;
  $('card').classList.toggle('smooth',ok&&!!f.butter);
@@ -386,13 +390,13 @@ function hud(){
  $('hint').hidden=!hints;if(!hints)return;
  let text=t('Mərkəz xəttini izlə  ·  66 kt','Follow the centerline  ·  66 kt');
  if(ground)text=t('Əyləci basılı saxla  ·  ↓ / Space','Hold the brake  ·  ↓ / Space');
- else if(kt<(jet?115:53))text=t('↑ ilə qazı artır','Increase throttle  ·  ↑');
- else if(kt>(jet?155:78))text=t('↓ ilə qazı azalt','Reduce throttle  ·  ↓');
+ else if(kt<(jet===2?102:jet?115:53))text=t('↑ ilə qazı artır','Increase throttle  ·  ↑');
+ else if(kt>(jet===2?138:jet?155:78))text=t('↓ ilə qazı azalt','Reduce throttle  ·  ↓');
  else if(h<(jet?6.1:4.6))text=t('W  Yumşaq eniş üçün basılı saxla','W  Hold to flare');
  else if(h<(-f.s*.052+1))text=t('W  Burnu qaldır','W  Raise the nose');
  else if(h>Math.max(8,-f.s*.052+10))text=t('S  Alçal','S  Descend');
  else if(Math.abs(x)>1)text=x>0?t('A  Sola yönəl','A  Steer left'):t('Sağa yönəl  D','Steer right  D');
- set('hint',jet?text.replace('66 kt','138 kt'):text)
+ set('hint',jet?text.replace('66 kt',approach()+' kt'):text)
 }
 let updated=0;
 function frame(now){
@@ -504,7 +508,9 @@ drag('lever',(e,start)=>{
  if(!f.ground)f.throttle=100*clamp((b.bottom-y)/b.height,0,1);
  hud()
 },()=>{braking=false;grabOffset=0;if(mode==='fly')hud()});
-bind('trainer',()=>selectAircraft(false));bind('airliner',()=>selectAircraft(true));
+bind('trainer',()=>selectAircraft(false));
+$('locale').onchange=changeLanguage;
+bind('gulf',()=>selectAircraft(2));bind('airliner',()=>selectAircraft(true));
 bind('homeSound',()=>$('sound').click());
 bind('sound',()=>{sound=!sound;translate()});
 bind('help',()=>openPanel('help'));bind('fly',picker.show);bind('mapChange',picker.show);bind('pause',pause);bind('secondary',home);

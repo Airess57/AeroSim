@@ -22,7 +22,7 @@ export async function board(req,db){
  const payload=await req.text();
  if(payload.length>1800000)return bad();
  let v;try{v=JSON.parse(payload)}catch{return bad()}
- if(typeof v?.jet!=='boolean'||typeof v.player!=='string'||!/^[a-f0-9]{32}$/.test(v.player))return bad();
+ if((typeof v?.jet!=='boolean'&&v?.jet!==2)||typeof v.player!=='string'||!/^[a-f0-9]{32}$/.test(v.player))return bad();
  const {player,name,log}=v,jet=+v.jet,d=day();
  const ops=[];
  if(log!==undefined){

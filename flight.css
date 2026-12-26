@@ -127,7 +127,7 @@ nav .lang{gap:7px;width:auto;padding:0 13px;font-size:13px;color:#b5c4d6}
  #panel .cta,#panel .ghost{width:48%}
  #panel .ghost{margin-left:3%}
 }
-#home.airbus:before{background-image:url(JET_ART)}
+
 #home.airbus .bars i+i{background:#ffb93b}#home.airbus .bars i+i+i{background:#ffffff55}
 #home.airbus .bars i{background:#ffb93b}
 #fleet{display:inline-flex;margin-top:17px;padding:4px;gap:3px;border:1px solid #d1e4ff3b;border-radius:12px;background:#081828b8;backdrop-filter:blur(8px)}

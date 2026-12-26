@@ -203,8 +203,8 @@ export function createWorld(canvas){
  const rain=new T.LineSegments(drops,new T.LineBasicMaterial({color:0xc8e4ff,transparent:true,opacity:.41,depthWrite:false}));
  const flakes=new T.Points(drops,new T.PointsMaterial({size:.105,color:0xffffff,transparent:true,opacity:.84,depthWrite:false}));
  rain.frustumCulled=flakes.frustumCulled=false;scene.add(rain,flakes);
- const cessna=aircraft(),jet=airbus();scene.add(cessna,jet);
- const illuminate=lights(scene,cessna,jet);
+ const cessna=aircraft(),jet=airbus(),gulf=airbus(true);scene.add(cessna,jet,gulf);
+ const illuminate=lights(scene,cessna,jet,gulf);
  const shadow=new T.Group(),mat=new T.MeshBasicMaterial({color:0x121724,transparent:true,depthWrite:false});
  for(const [w,l,z] of [[10.9,1.5,0],[1.4,7,.4],[3.8,.9,4]]){
  const m=new T.Mesh(new T.PlaneGeometry(w,l),mat);m.rotation.x=-Math.PI/2;m.position.z=z;shadow.add(m)}
@@ -219,6 +219,14 @@ export function createWorld(canvas){
  }
  const jetShade=new T.Mesh(new T.PlaneGeometry(1024/24,1024/24),new T.MeshBasicMaterial({map:new T.CanvasTexture(mask),transparent:true,depthWrite:false,fog:false}));
  jetShade.rotation.x=-Math.PI/2;scene.add(jetShade);
+ const busMask=jetShade.material.map,canvasG=mask.cloneNode(),gc=canvasG.getContext('2d');
+ gc.translate(512,512);gc.scale(24,24);gc.shadowBlur=6;gc.shadowColor='black';
+ for(const sign of [-1,1]){
+  gc.save();gc.scale(sign,1);gc.beginPath();gc.moveTo(-.04,-14.7);gc.bezierCurveTo(1,-14.6,1.24,-12,1.24,-10);
+  for(const [x,z] of [[1.24,-2.3],[14.25,5.45],[14.25,6.94],[1.24,4],[1.24,6],[1.65,6],[1.65,5.3],[3.21,5.3],[3.21,8.4],[2.42,10.3],[1.74,9],[1,9],[.69,12],[4.29,13.42],[4.29,14.42],[-.04,14.7]])gc.lineTo(x,z);
+  gc.fill();gc.restore()
+ }
+ const gulfMask=new T.CanvasTexture(canvasG);
  // A fixed pool, positioned from the recorded contact so replay follows the same tracks.
  const puff=document.createElement('canvas');puff.width=puff.height=96;
  const ctx2=puff.getContext('2d'),fade=ctx2.createRadialGradient(48,48,0,48,48,48);
@@ -236,8 +244,8 @@ export function createWorld(canvas){
    if(!p.visible)return;
    const size=f.jet?1:.56,t=f.touch;
    const radius=size*(.85+Math.sqrt(a)*5.1)*(1+.14*Math.sin(i*13));
-   p.position.set(t.x+side*((f.jet?3.79:1.15)+a*.84)+a*(f.wind*.19+Math.cos(i*9)*.57),
-    size*(.24+a*(1.24+.46*Math.sin(i*7))),-t.s+(f.jet?1.98:.38)-delay*t.v-t.v*.39*(1-Math.exp(-a*2.2)));
+   p.position.set(t.x+side*((f.jet===2?2.33:f.jet?3.79:1.15)+a*.84)+a*(f.wind*.19+Math.cos(i*9)*.57),
+    size*(.24+a*(1.24+.46*Math.sin(i*7))),-t.s+(f.jet===2?1.74:f.jet?1.98:.38)-delay*t.v-t.v*.39*(1-Math.exp(-a*2.2)));
    p.scale.set(radius*1.32,radius,1);
    p.material.color.set(night?0x9db1c9:0xf1f5f8);
    p.material.opacity=(.28+Math.min(.43,t.sink*.18))*(1-a/1.85)**2*(1-k/18)
@@ -249,23 +257,23 @@ export function createWorld(canvas){
   W=innerWidth;H=innerHeight;renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix()
  }
  const {x,h,s,pitch,roll,vx}=f;
- const j=f.jet,plane=j?jet:cessna,scale=j?3.28:1;
- cessna.visible=!first&&!j;jet.visible=!first&&j;
+ const j=f.jet,g=j===2,plane=g?gulf:j?jet:cessna,scale=g?2.63:j?3.28:1;
+ cessna.visible=!first&&!j;jet.visible=!first&&j===true;gulf.visible=!first&&g;
  if(currentMap!==(f.map||4)){
  for(const tile of terrain){scene.remove(tile);tile.geometry.dispose();tile.material.dispose()}
  terrain.length=0;currentMap=f.map||4;valley(scene,u,terrain,currentMap)
  }
- u.stretch.value=(j?2:1)*(currentMap===2?.75:1);
- terrain.forEach((tile,i)=>tile.scale.z=(j?2:1)*(i===2&&currentMap===2?.75:1));
+ u.stretch.value=(j===true?2:1)*(currentMap===2?.75:1);
+ terrain.forEach((tile,i)=>tile.scale.z=(j===true?2:1)*(i===2&&currentMap===2?.75:1));
  scene.fog.density=f.precip===1?.00092:f.precip===2?.00112:.000241;
  const age=f.touch?f.t-f.touch.t:-1;
  tyreSmoke(f,age,dusk===2);
  const compression=f.ground&&f.touch?(j?.135:.047)*(1-Math.exp(-10*age))+
   Math.min(j?.31:.085,f.touch.sink*(j?.23:.078))*Math.exp(-4.5*age)*Math.sin(11*age):0;
- plane.position.set(x,h+(j?4.1:1.25)-compression+(f.ground?(j?1.98:.38)*Math.sin(pitch):0),-s);
+ plane.position.set(x,h+(g?2.52:j?4.1:1.25)-compression+(f.ground?(g?1.74:j?1.98:.38)*Math.sin(pitch):0),-s);
  plane.rotation.set(pitch,-Math.atan2(vx,Math.max(f.v,20))*.72,-roll,'YXZ');
  plane.userData.move({...f,compression});
- shadow.visible=!j;jetShade.visible=j;
+ shadow.visible=!j;jetShade.visible=!!j;jetShade.material.map=g?gulfMask:busMask;
  jetShade.position.set(x-(h+3.4)*.55,.041,-s-(h+3.4)*.32);
  jetShade.rotation.order='YXZ';jetShade.rotation.y=plane.rotation.y;
  jetShade.material.opacity=(dusk===2?.35:.78)*Math.exp(-h*.052);
@@ -298,7 +306,7 @@ export function createWorld(canvas){
   camera.position.lerp(from,1-k);camera.lookAt(look);camera.quaternion.slerp(rotation,k);
  }
  }else if(first){
- camera.position.set(x,h+(j?5.5:1.87),-s-(j?15:1.3));camera.rotation.set(-.072+pitch*.7,-vx*.017,-roll*.73,'YXZ');
+ camera.position.set(x,h+(g?3.1:j?5.5:1.87),-s-(g?11.8:j?15:1.3));camera.rotation.set(-.072+pitch*.7,-vx*.017,-roll*.73,'YXZ');
  }else{
  camera.position.set(x-vx*.25,h+1.25*scale+distance*.236,-s+distance);
  camera.rotation.set(-.128+pitch*.48,-vx*.009,-roll*.21,'YXZ');
@@ -310,9 +318,9 @@ export function createWorld(canvas){
  }
  if(f.inspect){
   const {az,el,zoom}=f.inspect;
-  const dist=Math.max(38,66/camera.aspect,78*Math.sin(el)+12*Math.cos(el))*zoom;
-  camera.position.set(x+dist*Math.sin(az)*Math.cos(el),4.3+dist*Math.sin(el),-s+dist*Math.cos(az)*Math.cos(el));
-  camera.lookAt(x,4.3,-s);
+  const dist=Math.max(38,66/camera.aspect,78*Math.sin(el)+12*Math.cos(el))*zoom*(g?.81:1);
+  camera.position.set(x+dist*Math.sin(az)*Math.cos(el),(g?2.8:4.3)+dist*Math.sin(el),-s+dist*Math.cos(az)*Math.cos(el));
+  camera.lookAt(x,g?2.8:4.3,-s);
   camera.clearViewOffset();
  }else if(f.preview){
   const wide=camera.aspect>1.12;
