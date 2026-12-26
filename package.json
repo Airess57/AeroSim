@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "esbuild": "^0.25.0",
+    "three": "^0.170.0"
+  },
+  "name": "aerosim",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node test.mjs"
+  }
+}
