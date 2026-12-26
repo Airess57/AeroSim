@@ -27,7 +27,23 @@ for(const jet of [false,true,2]){
  assert.equal((await request(a)).rows.length,1);
  assert.equal((await request(b)).rows.length,2);
  assert.equal((await request(a)).rows.length,2);
+ const mine=rows=>rows.find(r=>r.mine);
+ const before=await request({jet,player:a.player});
+ const rename=await request({jet,player:a.player,name:'Əmin'});
+ assert.deepEqual(mine(rename.rows),{...mine(before.rows),name:'Əmin'});
+ assert.equal(mine((await request({...a,name:'Rəşad'})).rows).name,'Rəşad');
+ const peer=await request({jet,player:b.player});
+ assert.equal(mine(peer.rows).name,'Pilot B');
+ assert.equal(peer.rows.find(r=>!r.mine).name,'Rəşad');
+ assert.equal((await request({jet,player:'c'.repeat(32),name:'Test'})).rows.length,2);
  assert.equal((await request({...b,log:[]})).error,'invalid flight');
+ assert.equal((await request({jet,player:a.player,name:'  '})).error,'invalid flight');
+ const best=sql.prepare('SELECT * FROM landings WHERE jet=? AND player=?');
+ sql.prepare('UPDATE landings SET score=100,dist=1,sink=0 WHERE jet=? AND player=?').run(+jet,a.player);
+ const saved=best.get(+jet,a.player);
+ await request({...a,name:'Əli'});
+ assert.deepEqual({...best.get(+jet,a.player)},{...saved,name:'Əli'});
+ assert.equal(mine((await request({jet,player:a.player})).rows).name,'Əli');
  assert.equal((await request({jet,player:a.player})).rows.filter(x=>x.mine).length,1);
 }
 for(let map=1;map<=7;map++)for(const jet of [true,false,2]){

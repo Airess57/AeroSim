@@ -32,12 +32,17 @@ export async function board(req,db){
  if((typeof v?.jet!=='boolean'&&v?.jet!==2)||typeof v.player!=='string'||!/^[a-f0-9]{32}$/.test(v.player))return bad();
  const {player,name,log}=v,jet=+v.jet,d=day();
  const ops=[];
- if(log!==undefined){
+ if(log!==undefined||name!==undefined){
   if(typeof name!=='string'||!/^[-\p{L}\p{N}_ ]{1,16}$/u.test(name)||!name.trim())return bad();
+  // The pilot has one daily display name. Renaming cannot create a score
+  // or alter the timestamp used to break ties.
+  ops.push(db.prepare('UPDATE landings SET name=? WHERE day=? AND player=? AND name<>?').bind(name.trim(),d,player,name.trim()))
+ }
+ if(log!==undefined){
   const result=verify(v.jet,v.windy,log,v.map,v.windKt,v.side,v.entry,v.precip);
   if(!result)return bad();
   ops.push(db.prepare(`INSERT INTO landings VALUES(?,?,?,?,?,?,?,?)
-   ON CONFLICT(day,jet,player) DO UPDATE SET name=excluded.name,score=excluded.score,dist=excluded.dist,sink=excluded.sink,stamp=excluded.stamp
+   ON CONFLICT(day,jet,player) DO UPDATE SET score=excluded.score,dist=excluded.dist,sink=excluded.sink,stamp=excluded.stamp
    WHERE excluded.score>score OR (excluded.score=score AND (excluded.sink<sink OR (excluded.sink=sink AND excluded.dist<dist)))`).bind(d,jet,player,name.trim(),...result,Date.now()));
   ops.push(db.prepare('DELETE FROM landings WHERE day < ?').bind(d))
  }

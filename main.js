@@ -34,7 +34,10 @@ const live=location.protocol==='https:'||location.port==='8482';
 const player=read('pilotKey',crypto.randomUUID().replaceAll('-',''));
 store('pilotKey',player);
 const pilot=$('pilot'),fallback='Pilot-'+player.slice(0,6).toUpperCase();
-pilot.value=read('alias',fallback);
+let flightName=read('alias',fallback),renamePending=false;
+pilot.value=flightName;
+pilot.addEventListener('input',()=>pilot.setCustomValidity(''));
+pilot.addEventListener('focus',()=>{if(pilot.value===fallback)pilot.select()});
 $('league').hidden=!live;
 $('invite').onclick=async()=>{
  const url=location.origin+'/';
@@ -49,11 +52,13 @@ function labelLeague(){
 }
 async function updateBoard(payload={}){
  const id=++requestId,model=jet;
+ if(renamePending&&!payload.log)payload={...payload,name:flightName};
  try{
   const res=await fetch('/api/board',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({player,jet,...payload}),signal:AbortSignal.timeout(15000)});
   if(!res.ok)throw Error();
   const data=await res.json();
   if(id!==requestId||model!==jet)return;
+  if(payload.name===flightName)renamePending=false;
   boardState=data;
   if(payload.log){
    const own=data.rows.find(r=>r.mine);
@@ -295,8 +300,16 @@ bind('showJet',()=>{
 });
 function launch(){
  log=[];
- pilot.value=pilot.value.normalize('NFC').replace(/[^-\p{L}\p{N}_ ]/gu,'').trim().slice(0,16)||fallback;
- store('alias',pilot.value);pilot.blur();
+ const typed=pilot.value.trim();
+ const cleaned=typed.normalize('NFC').replace(/[^-\p{L}\p{N}_ ]/gu,'').trim().slice(0,16);
+ if(typed&&!cleaned){
+  pilot.setCustomValidity(t('Ad üçün hərf və ya rəqəm yaz.','Enter a pilot name with letters or numbers.'));
+  pilot.reportValidity();return
+ }
+ pilot.value=cleaned||fallback;
+ flightName=pilot.value;
+ store('alias',flightName);pilot.blur();
+ if(live){renamePending=true;updateBoard({name:flightName})}
  dayRun=daily();dayRun.data.tries++;store(dayRun.key,dayRun.data);
  changedWeather=false;first=cockpitPref;f={...initial(jet,approachSide,entry),...conditions(),sweep:0};heightUntil=alertUntil=0;$('heightCue').hidden=$('warning').hidden=true;startSound(jet,sound);record=[{...f}];cameraText();resume()
 }
@@ -315,7 +328,7 @@ function pause(){
 function conclude(){
  attempt=++stats.count;
  if(f.end==='ok'){
-  if(live){pending={name:pilot.value,windy:record[0].windy,map:f.map,windKt:record[0].windKt,precip:record[0].precip,side:f.side,entry:f.entry,log};set('onlineResult',t('Eniş yoxlanılır…','Checking landing…'));updateBoard(pending)}
+  if(live){pending={name:flightName,windy:record[0].windy,map:f.map,windKt:record[0].windKt,precip:record[0].precip,side:f.side,entry:f.entry,log};set('onlineResult',t('Eniş yoxlanılır…','Checking landing…'));updateBoard(pending)}
   stats.wins++;stats.top.push({id:attempt,jet,score:f.score,dist:Math.round(f.s)});
   dayRun.data.top.push(stats.top.at(-1));dayRun.data.top.sort((a,b)=>b.score-a.score||a.dist-b.dist);
   dayRun.data.top=dayRun.data.top.slice(0,5);if(dayRun.data.date===daily().data.date)store(dayRun.key,dayRun.data);
