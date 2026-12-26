@@ -249,3 +249,12 @@ nav .lang{gap:7px;width:auto;padding:0 13px;font-size:13px;color:#b5c4d6}
 #lever #handle{pointer-events:auto}
 #lever.dragging #handle{box-shadow:0 0 0 2px #65aefb,0 3px 12px #000a}
 @media(pointer:coarse){#lever{min-width:52px}#lever:before{content:"";position:absolute;inset:-6px -10px}}
+
+#controls.screening>:not(#tele):not(#warning){display:none!important}
+#replayBar{position:absolute;bottom:max(4vh,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:8px;background:#0b1728eb;border:1px solid #ffffff36;border-radius:15px;pointer-events:auto;white-space:nowrap;box-shadow:0 8px 32px #0004}
+#playing #replayBar b,#replayBar button{position:static;font:800 14px Text,sans-serif;padding:12px;color:white;letter-spacing:0;border-radius:9px}
+#replayBar button{background:#ffffff16;min-width:46px}
+#replayBar #quit{background:#286cc0}
+#replayBar button:hover{background:#367bc5}
+#playing #progress{bottom:1vh}
+@media(max-width:560px){#playing #replayBar b{display:none}#replayBar button{font-size:12px;padding:12px 9px}}

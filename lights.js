@@ -22,7 +22,11 @@ export function lights(scene,plane,jet,gulf){
  }
  for(let i=0;i<4;i++){papi.push(sizes.length);add(-28-i*4,1.36,-125,0xff2409,1.6)}
  for(let s=12;s<1200;s+=20)add(0,.055,-s,s<900?0xfafaff:0xff3222,.7);
- const airfieldStart=sizes.length;for(let s=20;s<1150;s+=38)add(72,.5,-s,0x4287ff,.8);
+ const airfieldStart=sizes.length;
+ for(let z=0;z<=1200;z+=24)for(const x of [-119,-103])add(x,.34,-z,0x467fff,.77);
+ for(const z of [-8,-313,-593,-883,-1192])for(let x=-94;x<-20;x+=12)for(const s of [-1,1])add(x,.29,z+s*8,0x478aff,.74);
+ for(let i=0;i<3;i++)add(30,3,-383.2-i*13,0x448aff,1.2,-1);
+ for(let s=20;s<1150;s+=38)add(72,.5,-s,0x4287ff,.8);
  add(95,41.2,-140,0xff220d,1.6,-1);
  for(let i=0;i<13;i++)add(65,7.25,-100-i*90,0xffdb8c,1);
  for(let i=0;i<200;i++)add(190+Math.sin(i*547)*45+68,4.5,-(i*53%1300),i%3?0xffca79:0xffe6bd,.44);
@@ -104,7 +108,7 @@ export function lights(scene,plane,jet,gulf){
   geo.setDrawRange(0,[1,2,3,6,7].includes(f.map)?airfieldStart:sizes.length);runway.scale.z=(f.jet===true?2:1)*(f.map===2?.75:1);
   fire.scale.setScalar(f.jet?3.2:1);
   uniforms.time.value=t;uniforms.height.value=renderer.domElement.height;uniforms.fade.value=dusk?1:.84;
-  const angle=Math.atan2(f.h+1.2,Math.max(1,(f.jet?250:125)-f.s))*180/Math.PI;
+  const angle=Math.atan2(f.h+1.2,Math.max(1,(125*runway.scale.z)-f.s))*180/Math.PI;
   papi.forEach((n,i)=>{
    let white=angle>[3.48,3.16,2.84,2.52][i];
    geo.attributes.tint.setXYZ(n,1,white?.99:.015,white?.86:.006)
@@ -137,20 +141,40 @@ export function groundMaterial(u){
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader='varying vec3 wp;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=(modelMatrix*vec4(position,1.)).xyz;');
-  shader.fragmentShader='uniform vec3 eye,beam; uniform float dusk,stretch; varying vec3 wp;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  shader.fragmentShader='uniform vec3 eye,beam; uniform float dusk,stretch,paved; varying vec3 wp;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec3 delta=wp-eye;
     float dist=length(delta);
     float spread=dot(normalize(delta),beam);
     float spot=smoothstep(.962,.999,spread)*(1.-smoothstep(18.,155.,dist));
     float pavement=step(abs(wp.x),18.1)*step(0.,-wp.z)*step(-wp.z,1200.*stretch)*step(abs(wp.y),.035);
+    // Filter paving joints by projected pixel size so distant lines fade cleanly.
+    if(pavement>.5 && abs(wp.y)<.005 && paved>.5){
+      vec2 uv=vec2(wp.x+18.,-wp.z/stretch);
+      vec2 grid=uv/vec2(4.5,6.);
+      vec2 gap=abs(fract(grid+.5)-.5);
+      vec2 pixel=max(fwidth(grid),vec2(.00001));
+      vec2 joint=(1.-smoothstep(vec2(.002),vec2(.004)+pixel,gap))*min(vec2(1.),.023/pixel);
+      vec3 h3=fract(floor(grid).xyx*.1031);
+      h3+=dot(h3,h3.yzx+33.33);
+      float slab=fract((h3.x+h3.y)*h3.z);
+      float nearEnd=min(uv.y,1200.-uv.y);
+      float band=smoothstep(38.,145.,nearEnd)*(1.-smoothstep(245.,465.,nearEnd));
+      float wheel=abs(abs(wp.x+.16*sin(uv.y*.08))-2.75);
+      float tracks=(.55+.20*sin(wp.x*18.+sin(uv.y*.034))+.15*sin(wp.x*7.+uv.y*.022))*(1.-smoothstep(.16,1.76,wheel));
+      float wear=band*(.39*exp(-wp.x*wp.x*.035)+tracks*.78);
+      diffuseColor.rgb*= (.88+.19*slab)*(1.-.52*max(joint.x,joint.y))*(1.-wear);
+    }
     float dz=(mod(-wp.z/stretch+15.,30.)-15.)*stretch;
     vec2 lamp=vec2(abs(wp.x)-18.8,dz);
     float pool=exp(-dot(lamp,lamp)*.028);
     float grass=.94+.06*sin(wp.x*3.1+sin(wp.z*4.5))*cos(wp.z*4.2);
+    if(diffuseColor.g>diffuseColor.r*1.08&&diffuseColor.g>diffuseColor.b*1.14){
+     grass*=.97+.072*sin(wp.x*.54+sin(wp.z*.32))*cos(wp.z*.52)+.048*cos(wp.x*.17+wp.z*.33);
+    }
     diffuseColor.rgb*=grass*mix(vec3(1.),vec3(.22,.245,.31),min(dusk,1.));
     if(dusk>1.5)diffuseColor.rgb*=vec3(.19,.32,.54);
     float grain=sin(wp.x*2.4+sin(wp.z*.13))*cos(wp.z*.8);
-    diffuseColor.rgb+=pavement*(.018+.0018*grain+pool*.20)*vec3(1.,.93,.8);
+    diffuseColor.rgb+=pavement*(.009+.0018*grain+pool*(dusk>1.5?.19:.04))*vec3(1.,.93,.8);
     vec3 lampColor=dusk>1.5?mix(vec3(.34,.42,.36),vec3(.115,.123,.14),pavement):vec3(.26,.24,.19)*mix(.32,.9,dusk);
     diffuseColor.rgb+=lampColor*spot;
   `);

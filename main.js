@@ -7,6 +7,7 @@ const label=(id,value)=>{$(id).title=value;$(id).setAttribute('aria-label',value
 const bind=(id,fn)=>$(id).onclick=fn;
 function read(key,defaultValue){try{return JSON.parse(localStorage.getItem('as2-'+key))??defaultValue}catch{return defaultValue}}
 function store(key,value){try{localStorage.setItem('as2-'+key,JSON.stringify(value))}catch{}}
+let metric=read('metric',false);
 let en=read('en',false),windy=read('wind5',true),dusk=read('time5',2),hints=read('hints',false),stats=read('stats',{count:0,wins:0,top:[]});
 const t=(az,english)=>en?english:az;
 const upper=str=>str.toLocaleUpperCase(en?'en':'az');
@@ -107,7 +108,9 @@ function translate(){
  label('range',t('Qaz','Throttle'));label('stick',t('İdarəetmə qolu','Joystick'));label('pause',t('Ayarlar və fasilə','Settings and pause')+' (Esc)');
  label('close',t('Bağla','Close'));label('how',controls());label('cup',rank());label('prefs',t('Ayarlar','Settings'));label('stats',t('Statistika','Statistics'));
  set('hangar','← '+upper(hangar()));set('retry',t('YENİDƏN CƏHD ET','TRY AGAIN'));set('replay',t('TƏKRAR İZLƏ','REPLAY'));set('ranking',upper(rank()));
- q('#playing b').textContent=t('TƏKRAR','REPLAY');set('quit',t('Nəticəyə qayıt','Back to result'));
+ q('#playing b').textContent=t('TƏKRAR','REPLAY');set('quit',t('Bağla','Close'));set('restartPlay',t('Əvvəldən','Restart'));set('viewPlay',t('Kamera','Camera'));
+ set('units',t('Vahidlər · ','Units · ')+(metric?'km/h · m':'kt · ft'));
+ group('#tele em',metric?['km/h','m','m/s','km/h']:['kt','ft','fpm','kt']);
  set('switchLang',t('Dil · AZ → EN','Language · EN → AZ'));set('day',t('Vaxt · ','Time · ')+weather());
  set('windMode',t('Külək · ','Wind · ')+windText());
  set('hints',t('İpucları · ','Hints · ')+(hints?t('Açıq','On'):t('Bağlı','Off')));
@@ -175,6 +178,8 @@ function closePanel(){if(mode==='paused')resume();else if(dialog==='error')home(
 function changeMode(next){
  $('flight').classList.remove('impact');cancelAnimationFrame(raf);clear();hidePanel();mode=next;
  $('inspection').hidden=mode!=='inspect';$('brief').hidden=mode!=='brief';$('home').hidden=mode!=='home';$('flight').hidden=mode==='home';$('outcome').hidden=mode!=='result';$('controls').hidden=mode!=='fly'&&mode!=='paused';$('playing').hidden=mode!=='replay';
+ $('controls').classList.toggle('screening',mode==='replay');
+ if(mode==='replay')$('controls').hidden=false;
 }
 function home(){stop();changeMode('home');translate()}
 let ils=false,dayRun=null;
@@ -351,17 +356,33 @@ function showResult(){
  finish(begun)
 }
 function replay(){
- changeMode('replay');startSound(jet,sound);const start=performance.now();let i=0;
+ changeMode('replay');startSound(jet,sound);let previous=performance.now(),time=0,i=0,speed=1,view=0;
+ set('ratePlay','1×');q('#playing b').textContent=modelName();
+ $('restartPlay').onclick=()=>{i=0;time=0;previous=performance.now();stop();startSound(jet,sound)};
+ $('ratePlay').onclick=()=>{speed=speed===1?2:speed===2?.5:1;set('ratePlay',speed+'×')};
+ $('viewPlay').onclick=()=>{view=(view+1)%4};
  $('progress').max=f.t;
  function play(now){
-  const time=Math.max(0,(now-start)/1000);
+  time+=Math.max(0,now-previous)*speed/1000;previous=now;
   if(time>=f.t){showResult();return}
   while(i+1<record.length&&record[i+1].t<=time)i++;
   const a=record[i],b=record[i+1]||a,k=(time-a.t)/(b.t-a.t||1),frame={...a};
   for(const key of ['t','v','s','x','h','vx','pitch','roll','power','ail','elev','rudder','spoiler','reverse'])frame[key]=a[key]+k*(b[key]-a[key]);
-  tick(frame);draw(frame,false,dusk);$('progress').value=time;raf=requestAnimationFrame(play)
+  if(view===1)frame.sweep=-1.28;
+  if(view===2)frame.sweep=2.58;
+  instruments(frame);
+  $('warning').hidden=!frame.stall;if(frame.stall)set('warning','STALL');
+  tick(frame);draw(frame,view===3,dusk);$('progress').value=time;raf=requestAnimationFrame(play)
  }
- play(start)
+ play(previous)
+}
+function instruments(state){
+ const v=state.v,h=state.h,vy=state.vy;
+ set('windValue',Math.round(state.wind*(metric?1.852:1)));
+ $('speed').classList.toggle('danger',state.stall);
+ $('sink').classList.toggle('danger',vy*196.85<(state.jet?-900:-650));
+ set('speed',Math.round(v*(metric?3.6:1.94384)));set('alt',Math.round(h*(metric?1:3.28084)));
+ set('sink',metric?vy.toFixed(1):Math.round(vy*196.85))
 }
 function hud(){
  const badge=$('runwayDistance');
@@ -375,17 +396,15 @@ function hud(){
   badge.firstElementChild.textContent=early?'✓':'▼';
   set('distanceMeters',meters+' m');
  }
- const {x,v,h,vy,ground,throttle}=f,kt=Math.round(v*1.94384),ft=Math.round(h*3.28084),fpm=Math.round(vy*196.85);
+ const {x,v,h,vy,ground,throttle}=f,kt=Math.round(v*1.94384);
  $('ils').hidden=!ils||ground;
  if(ils){
   $('loc').style.left=clamp(50-x*2.3,0,98)+'%';
   $('glide').style.top=clamp(50+(h-Math.max(0,(jet?185:115)-f.s)*.052)*3.2,0,96)+'%';
  }
- set('windValue',Math.round(f.wind));
+ instruments(f);
  $('lever').classList.toggle('braking',braking||keys.has('Space')||(keys.has('ArrowDown')&&throttle<=1));
- $('speed').classList.toggle('danger',f.stall);
- $('sink').classList.toggle('danger',fpm<(jet?-900:-650));
- set('speed',kt);set('alt',ft);set('sink',fpm<0?'−'+Math.abs(fpm):fpm);
+
  $('lever').style.setProperty('--gas',throttle+'%');$('range').setAttribute('aria-valuenow',Math.round(throttle));
  $('brake').classList.toggle('active',braking||keys.has('Space')||(keys.has('ArrowDown')&&throttle<=1));
  if(first){
@@ -522,6 +541,7 @@ bind('help',()=>openPanel('help'));bind('fly',picker.show);bind('mapChange',pick
 bind('language',changeLanguage);bind('switchLang',changeLanguage);bind('close',closePanel);
 bind('windMode',()=>{if(mode==='paused')return;windy=!windy;setup.wind=windy?9:0;store('wind5',windy);if(mode==='paused')f.windy=windy;translate()});
 bind('day',()=>{dusk=dusk===.52?0:(Number(dusk)+1)%3;store('time5',dusk);translate();redraw()});
+bind('units',()=>{metric=!metric;store('metric',metric);translate();if(mode==='paused')hud()});
 bind('hints',()=>{hints=!hints;store('hints',hints);translate()});
 bind('camera',()=>{first=!first;cameraText();hud()});
 bind('retry',retryFlight);bind('hangar',home);bind('replay',replay);bind('quit',showResult);
