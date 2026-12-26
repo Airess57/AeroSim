@@ -67,20 +67,24 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   // Sustained full back pressure in the flare raises the tail-strike risk.
   f.pull=f.h<6.2&&up>.92?(f.pull||0)+dt:0;
   const overpull=.124*smooth((f.pull-(j?3.7:6.05))/1.08);
-  // Two lag stages let pitch keep building after a brief pull. A forward
-  // command unloads the elevator and arrests the rise before pitching down.
-  const tau=j===2?.54:j?.57:.66;
-  const forward=Math.max(0,-up);
-  if(forward>0&&f.pitchHold>.055)f.counter=true;
-  if(f.counter&&f.pitchHold<.002&&f.pitchDrive<.002)f.counter=false;
-  f.pitchDrive=damp(f.pitchDrive,Math.max(0,up)-(f.counter?.53*forward:0),tau,dt);
-  f.pitchHold=damp(f.pitchHold,f.pitchDrive,tau,dt);
-  const response=clamp(f.pitchHold*7.35,-.25,1.28);
+  // Signed elevator demand: opposite input drains the existing pitch momentum
+  // continuously, without jumping from a held climb into full nose-down.
+  const responseRate=j===2?.79:j?.78:.86;
+  const reversingPitch=up<0&&f.pitchDrive>0;
+  f.pitchDrive=damp(f.pitchDrive,up,reversingPitch?responseRate*.74:responseRate,dt);
+  f.pitchHold=damp(f.pitchHold,f.pitchDrive,responseRate,dt);
+  const response=1.49*Math.tanh(Math.max(0,f.pitchHold)*4.05);
+  const down=Math.tanh(Math.min(0,f.pitchHold)*1.7)-.55*Math.max(0,-f.elev)*Math.max(smooth((f.power-55)/45),flare*smooth(-f.pitchHold/.27));
   const pulled=Math.max(0,f.elev);
-  const nearLift=pulled+(1-pulled)*response*(j?2.86:1.72);
-  const nose=response*(1-flare)+flare*(pulled+(1-pulled)*response*.86)+(f.counter?0:Math.min(0,f.elev));
-  f.pitch=damp(f.pitch,overpull+(j?.025:0)+nose*(j?.088:.119)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
-  const lift=(1-flare)*response*(j?7.18:4.1)+flare*nearLift*(j?1.1:1.24)+(f.counter?0:Math.min(0,f.elev))*(j?5:3.55);
+  const nearLift=pulled+(1-pulled)*response*(j?2.95:1.72);
+  const nose=(response*.65+.84*Math.max(0,f.pitchHold))*(1-flare)+flare*(pulled+(1-pulled)*response*.86)+down*.86;
+  // Limit nose-down motion through a reversal, including a held S in the flare.
+  f.noseCommand=damp(f.noseCommand??0,nose,2.38,dt);
+  const filtered=nose+(f.noseCommand-nose)*smooth((Math.max(nose,f.noseCommand)-.86)/.36)*(1-flare);
+  const before=f.pitch;
+  f.pitch=damp(f.pitch,overpull+(j?.025:0)+filtered*(j?.088:.119)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
+  f.pitch=Math.max(f.pitch,before-(j?.095:.12)*dt);
+  const lift=(1-flare)*response*(j?7.18:4.1)+flare*nearLift*(j?1.1:1.24)+down*(j?4.6:3.28);
   const bankSink=(j?11:3.5)*Math.max(0,.985-Math.cos(f.roll));
   const target=(j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+climbPower*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
   f.vy=damp(f.vy,target,j?2.05:2.4,dt);
