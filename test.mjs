@@ -9,7 +9,7 @@ function run(label,pilot,expected){
 run('ease into landing',f=>[f.h<4?'KeyW':'',f.t<.7?'KeyA':'',f.ground?'Space':''],'ok');
 run('no control',()=>[],'ok');
 run('low',()=>['KeyS'],'short');
-run('hard',f=>f.s>0?['KeyS']:[],'hard');
+run('gear collapse',f=>f.s>0?['KeyS']:[],'gear');
 run('off course',()=>['KeyD'],'course');
 run('too high',()=>['ArrowUp'],'overrun');
 run('runway excursion',f=>f.ground?['KeyD']:[],'excursion');
@@ -132,3 +132,21 @@ for(const jet of [true,false]){
  }
 }
 console.log('Bank inertia, reversal, stick symmetry and leveling passed')
+
+for(const jet of [false,true,2]){
+ for(const [vy,expected] of [[-1,'normal'],[-3.6,'hard'],[-5.5,'gear']]){
+  const f={...initial(jet),h:.001,x:0,vy,s:100};
+  step(f,new Set(),1/90);
+  assert.equal(f.end||(f.hard?'hard':'normal'),expected);
+  if(expected!=='gear'){
+   while(!f.end)step(f,new Set(['Space']),1/90);
+   assert.equal(f.end,'ok')
+  }
+ }
+}
+for(const side of [-1,1]){
+ const f=initial(2,side);
+ while(!f.end)step(f,new Set(),1/90);
+ assert.equal(f.end,'outside')
+}
+console.log('Normal, hard, collapsed gear and both offset approaches passed');

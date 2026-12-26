@@ -152,7 +152,7 @@ export function airbus(gulf=false){
   const y=(gulf?-2.52:-4.1)+r,main=!!x;
   rod([x,gulf?-.95:-1.54,z-.05],[x,y+.54,z],main?.148:.104,alloy);
   const leg=new T.Group();body.add(leg);mount=leg;
-  moving.push(f=>leg.position.y=f.compression||0);
+  moving.push(f=>leg.position.y=(f.compression||0)*(f.end==="gear"&&side?1+side*Math.sign(f.roll||f.x||1)*.2:1));
   rod([x,y+.64,z],[x,y,z],main?.113:.089,titanium);
   rod([x,y+.35,z],[x,y,z],.098,titanium);
   rod([x,y+.59,z],[main?side*1.69:0,gulf?-1.06:-1.78,z+(main?-.78:1.09)],.077,alloy);

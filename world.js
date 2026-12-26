@@ -268,7 +268,9 @@ export function createWorld(canvas){
  scene.fog.density=f.precip===1?.00092:f.precip===2?.00112:.000241;
  const age=f.touch?f.t-f.touch.t:-1;
  tyreSmoke(f,age,dusk===2);
- const compression=f.ground&&f.touch?(j?.135:.047)*(1-Math.exp(-10*age))+
+ const broken=f.end==='gear';
+ const collapse=broken?1-Math.exp(-9*Math.max(0,age)):0;
+ const compression=broken?(g?.98:j?1.43:.64)*collapse:f.ground&&f.touch?(j?.135:.047)*(1-Math.exp(-10*age))+
   Math.min(j?.31:.085,f.touch.sink*(j?.23:.078))*Math.exp(-4.5*age)*Math.sin(11*age):0;
  plane.position.set(x,h+(g?2.52:j?4.1:1.25)-compression+(f.ground?(g?1.74:j?1.98:.38)*Math.sin(pitch):0),-s);
  plane.rotation.set(pitch,-Math.atan2(vx,Math.max(f.v,20))*.72,-roll,'YXZ');
@@ -280,7 +282,7 @@ export function createWorld(canvas){
  shadow.scale.set(1,1,1);
  shadow.position.set(x-h*.5,.037,-s+h*.25);mat.opacity=.42*Math.exp(-h*.045);
  const distance=Math.max(24,19/camera.aspect)*scale;
- const impact=finish>=0&&['short','hard','outside','fast','wing'].includes(f.end);
+ const impact=finish>=0&&['short','gear','outside','fast','wing'].includes(f.end);
  const night=dusk===2;u.dusk.value=Number(dusk);
  hemi.intensity=night?.62:1.77;sun.color.set(night?0x8faeff:0xffecd1);
  u.eye.value.set(x,impact?-300:h+1.48*scale,-s-2*scale);
@@ -289,8 +291,12 @@ export function createWorld(canvas){
  shaft.quaternion.setFromUnitVectors(V(0,0,-1),u.beam.value);
  scene.fog.color.set(night?0x162442:dusk?0xad989e:0xb8d0e0);
  sun.intensity=night?.51:dusk?1.25:2.25;
- illuminate(f,renderer,dusk,impact?finish:-1);
- if(impact){plane.position.y=.78*scale;plane.rotation.z=f.end==='wing'?-Math.sign(roll)*.38:.17;plane.rotation.x=-.115;}
+ illuminate(f,renderer,dusk,impact&&!broken?finish:-1);
+ if(broken){
+  plane.rotation.z=-Math.sign(roll||x||1)*.085*collapse;
+  plane.rotation.x=pitch*(1-collapse);
+ }
+ if(impact&&!broken){plane.position.y=.78*scale;plane.rotation.z=f.end==='wing'?-Math.sign(roll)*.38:.17;plane.rotation.x=-.115;}
  if(finish>=0){
  const portrait=camera.aspect<1.09;
  const r=Math.max(j?41:35,(j?31:25)/camera.aspect)*scale;
@@ -301,7 +307,7 @@ export function createWorld(canvas){
  camera.rotateX(portrait?-.163:-.174);
  if(impact&&finish<2){
   const blend=clamp((finish-.32)/1.68,0,1),k=blend*blend*(3-2*blend);
-  const from=V(x+Math.sin(finish*47)*.16*scale,.95*scale+distance*(.236+finish*.09),-s+distance);
+  const from=V(x+Math.sin(finish*47)*(broken?.035:.16)*scale,.95*scale+distance*(.236+finish*.09),-s+distance);
   const rotation=camera.quaternion.clone();
   camera.position.lerp(from,1-k);camera.lookAt(look);camera.quaternion.slerp(rotation,k);
  }
@@ -337,6 +343,12 @@ export function createWorld(canvas){
  coords[i+3]=coords[i]-.012*f.wind;coords[i+4]=coords[i+1]+.84;coords[i+5]=coords[i+2]-.09
  }
  drops.attributes.position.needsUpdate=true
+ }
+ // Decaying roll and pitch impulse in camera space, including cockpit and replay.
+ if((broken||f.hard)&&age>=0&&age<1.6){
+  const kick=(broken?.139:.049)*Math.exp(-(broken?3.25:5.6)*age);
+  camera.rotateZ(Math.sign(roll||f.touch.x||1)*kick*Math.sin(17*age));
+  camera.rotateX(kick*.57*Math.sin(26*age));
  }
  dome.position.copy(camera.position);renderer.render(scene,camera);
  }

@@ -87,7 +87,7 @@ function translate(){
  label('full',document.fullscreenElement?t('Tam ekrandan çıx','Exit fullscreen'):t('Tam ekran','Fullscreen'));
  q('article .over').textContent=t('SINAQ UÇUŞU','TEST FLIGHT');
  $('locale').value=en?'EN':'AZ';
- q('article p').textContent=jet===2?t('İki arxa mühərrikli biznes jeti. Enişə erkən hazırlaş və sürəti sabit saxla.','A long-range business jet with twin rear engines. Set up early and hold a steady approach.'):jet?t('İki mühərrikli sərnişin təyyarəsi. Enişdən sonra əks dartıdan istifadə et.','A twin-engine airliner. Use reverse thrust after touchdown.'):t('Təyyarəni zolağın mərkəzinə yumşaq endir və mümkün qədər qısa məsafədə saxla.','Land gently on the centerline and stop as close to the runway threshold as you can.');
+ q('article p').textContent=jet===2?t('Zolağa sağdan və ya soldan yaxınlaş. Enişdən əvvəl mərkəz xəttinə düzəl.','Approach from the left or right. Line up with the centerline before touchdown.'):jet?t('İki mühərrikli sərnişin təyyarəsi. Enişdən sonra əks dartıdan istifadə et.','A twin-engine airliner. Use reverse thrust after touchdown.'):t('Təyyarəni zolağın mərkəzinə yumşaq endir və mümkün qədər qısa məsafədə saxla.','Land gently on the centerline and stop as close to the runway threshold as you can.');
  const group=(sel,values)=>document.querySelectorAll(sel).forEach((el,i)=>el.textContent=values[i]);
  group('.specs small',t(['Çətinlik','Yaxınlaşma','Qanad açımı','Zolaq'],['Difficulty','Approach','Wingspan','Runway']));
  $('home').classList.toggle('airbus',jet===true);$('home').classList.toggle('g550',jet===2);q('article h1').textContent=modelName();
@@ -207,15 +207,18 @@ function briefing(){
  set('bWind',setup.wind+' KT');q('#windRose svg').style.opacity=windy?1:.2;
  set('takeControl',t('UÇ','FLY'));set('bRank',upper(rank()));set('bStats',t('STATİSTİKA','STATISTICS'));
  set('bHow',t('NECƏ OYNAMALI','HOW TO PLAY'));set('bSettings',t('AYARLAR','SETTINGS'));
+ if(jet===2)$('mission').prepend(approachSide>0?t('Sağdan başlayırsan. Sola dön. ','Starting on the right. Turn left. '):t('Soldan başlayırsan. Sağa dön. ','Starting on the left. Turn right. '));
  const captions=t(['BURUN','YATIŞ','QAZ','KAMERA','ILS','DÖNDƏR','TƏKRAR'],['PITCH','BANK','POWER','CAMERA','ILS','ORBIT','RETRY']);
  $('quick').innerHTML=['WS','AD','↑↓','C','I','QE','R'].map((v,i)=>'<div>'+[...v].map(k=>'<kbd>'+k+'</kbd>').join('')+'<small>'+captions[i]+'</small></div>').join('');
 }
 function retryFlight(){setup=picker.resolve();windy=setup.wind>0;dusk=setup.clock;start()}
 function conditions(){return {map:setup.map,precip:setup.precip,windKt:setup.wind,windy,wind:setup.wind}}
+let approachSide=1;
 function start(){
+ if(jet===2&&mode!=="inspect")approachSide=Math.random()<.5?-1:1;
  pending=null;notice='';set('onlineResult','');requestId++;
  stop();first=false;changeMode('brief');$('sheet').scrollTop=0;
- f={...initial(jet),...conditions(),preview:true};briefing();
+ f={...initial(jet,approachSide),...conditions(),preview:true};briefing();
  try{draw??=createWorld($('view'));draw(f,false,dusk)}
  catch(e){console.error(e);home();openPanel('error');return}
  let prev=-1;
@@ -230,7 +233,7 @@ bind('leaveJet',start);
 bind('showJet',()=>{
  changeMode('inspect');
  const orbit={az:-2.22,el:.197,zoom:1.02};
- f={...initial(jet),...conditions(),x:0,h:0,s:520,pitch:0,v:0,power:0,ground:true,inspect:orbit};
+ f={...initial(jet,approachSide),...conditions(),x:0,h:0,s:520,pitch:0,v:0,power:0,ground:true,inspect:orbit};
  $('modelHeading').innerHTML=jet===2?'GULFSTREAM <span>G550</span>':'AIRBUS <span>A320</span>';
  const pane=$('inspection');
  set('leaveJet',t('← Geri','← Back'));
@@ -267,7 +270,7 @@ function launch(){
  pilot.value=pilot.value.normalize('NFC').replace(/[^-\p{L}\p{N}_ ]/gu,'').trim().slice(0,16)||fallback;
  store('alias',pilot.value);pilot.blur();
  dayRun=daily();dayRun.data.tries++;store(dayRun.key,dayRun.data);
- first=false;f={...initial(jet),...conditions(),sweep:0};heightUntil=alertUntil=0;$('heightCue').hidden=$('warning').hidden=true;startSound(jet,sound);record=[{...f}];cameraText();resume()
+ first=false;f={...initial(jet,approachSide),...conditions(),sweep:0};heightUntil=alertUntil=0;$('heightCue').hidden=$('warning').hidden=true;startSound(jet,sound);record=[{...f}];cameraText();resume()
 }
 $('briefLogo').append(q('.logo').cloneNode(true));
 bind('takeControl',launch);bind('backHome',home);bind('bSound',()=>$('sound').click());
@@ -284,7 +287,7 @@ function pause(){
 function conclude(){
  attempt=++stats.count;
  if(f.end==='ok'){
-  if(live){pending={name:pilot.value,windy:f.windy,map:f.map,windKt:f.windKt,log};set('onlineResult',t('Eniş yoxlanılır…','Checking landing…'));updateBoard(pending)}
+  if(live){pending={name:pilot.value,windy:f.windy,map:f.map,windKt:f.windKt,side:f.side,log};set('onlineResult',t('Eniş yoxlanılır…','Checking landing…'));updateBoard(pending)}
   stats.wins++;stats.top.push({id:attempt,jet,score:f.score,dist:Math.round(f.s)});
   dayRun.data.top.push(stats.top.at(-1));dayRun.data.top.sort((a,b)=>b.score-a.score||a.dist-b.dist);
   dayRun.data.top=dayRun.data.top.slice(0,5);if(dayRun.data.date===daily().data.date)store(dayRun.key,dayRun.data);
@@ -300,7 +303,7 @@ function outcomeText(){
   course:t('Zolaqdan uzaqlaşdın. Mərkəz işıqlarını izlə.','You flew off course. Follow the approach lights.'),
   short:t('Zolağa çatmamış yerə dəydin.','You hit the ground before the runway.'),
   outside:t('Zolaqdan kənara endin.','You touched down outside the runway.'),
-  hard:t('Eniş çox sərt oldu. Son 13 futda burnu qaldır.','Hard landing. Raise the nose below 13 ft.'),
+  gear:t('Zərbədən şassi sındı. Yerə toxunmazdan əvvəl enmə sürətini azalt.','The landing gear collapsed on impact. Reduce your descent rate before touchdown.'),
   fast:t('Sürət çox yüksək idi. 66 kt ilə yaxınlaş.','You landed too fast. Approach at 66 kt.'),
   excursion:t('Zolaqdan çıxdın. Əyləci basarkən mərkəz xəttini izlə.','You veered off the runway. Follow the centerline while braking.')
  };
@@ -310,6 +313,8 @@ function outcomeText(){
  const data=$('landingData');data.replaceChildren();data.hidden=!f.touch;
  $('summary').hidden=ok;
  $('card').classList.toggle('smooth',ok&&!!f.butter);
+ if(ok&&f.hard)set('verdict',t('SƏRT ENİŞ','HARD LANDING'));
+ if(f.end==='gear')set('verdict',t('ŞASSİ SINDI','GEAR COLLAPSE'));
  if(ok&&f.butter)set('verdict','BUTTER LANDING');
  if(f.touch){
   const d=f.touch;
@@ -331,7 +336,7 @@ function outcomeText(){
 }
 function showResult(){
  $('butter').hidden=$('rollStatus').hidden=true;
- const crash=['short','hard','outside','fast','wing'].includes(f.end);
+ const crash=['short','gear','outside','fast','wing'].includes(f.end);
  stop();changeMode('result');outcomeText();
  if(crash){
   impactSound(jet);$('outcome').hidden=true;$('controls').hidden=false;$('flight').classList.add('impact');

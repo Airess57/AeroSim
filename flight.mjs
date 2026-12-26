@@ -1,7 +1,7 @@
 // SI coordinates. s increases down the centerline from the threshold.
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 export const goal=jet=>jet===2?400:jet?453:205;
-export const initial=(jet=false)=>({jet,x:4,s:jet===2?-1080:jet?-1240:-820,h:jet===2?64:jet?74:49,vy:jet===2?-3.26:jet?-3.71:-1.78,vx:0,v:jet===2?62.25:jet?71:34,roll:0,rollRate:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
+export const initial=(jet=false,side=1)=>({jet,side,x:jet===2?32*side:4,s:jet===2?-1080:jet?-1240:-820,h:jet===2?64:jet?74:49,vy:jet===2?-3.26:jet?-3.71:-1.78,vx:0,v:jet===2?62.25:jet?71:34,roll:0,rollRate:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
 const damp=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-dt*k));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 export function step(f,keys,dt,stick={x:0,y:0}){
@@ -61,9 +61,9 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   if(Math.abs(f.roll)>(j?.205:.30))f.end='wing';
   else if(f.s<0) f.end='short';
   else if(Math.abs(f.x)>17) f.end='outside';
-  else if(f.vy < (j===2?-2.9:j?-3.15:-2.65)) f.end='hard';
+  else if(f.touch.sink >= (j===2?4.5:j?4.8:4)) f.end='gear';
   else if(f.v>(j===2?74:j?83:43)) f.end='fast';
-  else {f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
+  else {f.hard=f.touch.sink>=(j===2?2.9:j?3.15:2.65);f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
  }
  if(f.ground){
   if(Math.abs(f.x)>17)f.end='excursion';

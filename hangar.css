@@ -55,3 +55,11 @@
  #home #fleet{width:102vh}
  #home #fleet button{font-size:3vh}
 }
+
+@media(min-aspect-ratio: 3/2) {
+ #home.g550:after{background:linear-gradient(180deg,#05162a77,transparent 21%,transparent 37%,#09192eeb 99%),linear-gradient(55deg,#06172deb 12%,#06172d88 34%,transparent 53%)}
+}
+@media(max-width:760px) and (orientation:portrait){
+ #home.g550:before{background-size:102% auto;mask-image:linear-gradient(transparent,#000 9vw,#000 37vw,transparent 57vw)}
+ #home #fleet #gulf:before{background-size:100% 100%}
+}
