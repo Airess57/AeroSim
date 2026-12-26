@@ -3,7 +3,7 @@ import {wingHit} from './collision.mjs';
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 export const goal=jet=>jet===2?400:jet?453:205;
 export const initial=(jet=false,side=1,entry=0)=>({jet,side,entry,gear:1,
- x:entry?side*((jet===2?27:jet?19:11)+entry*2):jet===2?32*side:4,s:jet===2?-1080:jet?-1240:-820,h:jet===2?64:jet?74:49,vy:jet===2?-3.26:jet?-3.71:-1.78,vx:entry?side*(jet?1.8:1.15)*entry:0,v:jet===2?62.25:jet?71:34,roll:entry?side*.022*entry:0,rollRate:0,pitchDrive:0,pitchHold:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
+ x:entry?side*((jet===2?27:jet?19:11)+entry*2):jet===2?32*side:4,s:jet===2?-1080:jet?-1240:-820,h:jet===2?64:jet?74:49,vy:jet===2?-3.26:jet?-3.71:-1.78,vx:entry?side*(jet?1.8:1.15)*entry:0,v:jet===2?62.25:jet?71:34,roll:entry?side*.022*entry:0,rollRate:0,dive:0,pitchDrive:0,pitchHold:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
 const damp=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-dt*k));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 export function step(f,keys,dt,stick={x:0,y:0}){
@@ -70,9 +70,13 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   // Signed elevator demand: opposite input drains the existing pitch momentum
   // continuously, without jumping from a held climb into full nose-down.
   const responseRate=j===2?.79:j?.78:.86;
+  // Short corrections stay gentle. Sustained forward pressure cancels
+  // residual lift and progressively steepens the flight path.
+  f.dive=clamp(f.dive+dt*(up<-.12?-up:-2.5),0,4);
+  const dive=push*smooth((f.dive-.8)/3.1);
   const reversingPitch=up<0&&f.pitchDrive>0;
-  f.pitchDrive=damp(f.pitchDrive,up,reversingPitch?responseRate*.74:responseRate,dt);
-  f.pitchHold=damp(f.pitchHold,f.pitchDrive,responseRate,dt);
+  f.pitchDrive=damp(f.pitchDrive,up,reversingPitch?responseRate*(.74+.85*dive):responseRate,dt);
+  f.pitchHold=damp(f.pitchHold,f.pitchDrive,responseRate+.65*dive,dt);
   const response=1.49*Math.tanh(Math.max(0,f.pitchHold)*4.05);
   const down=Math.tanh(Math.min(0,f.pitchHold)*1.7)-.55*Math.max(0,-f.elev)*Math.max(smooth((f.power-55)/45),flare*smooth(-f.pitchHold/.27));
   const pulled=Math.max(0,f.elev);
@@ -82,11 +86,11 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   f.noseCommand=damp(f.noseCommand??0,nose,2.38,dt);
   const filtered=nose+(f.noseCommand-nose)*smooth((Math.max(nose,f.noseCommand)-.86)/.36)*(1-flare);
   const before=f.pitch;
-  f.pitch=damp(f.pitch,overpull+(j?.025:0)+filtered*(j?.088:.119)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
-  f.pitch=Math.max(f.pitch,before-(j?.095:.12)*dt);
+  f.pitch=damp(f.pitch,overpull+(j?.025:0)+filtered*(j?.088:.119)-dive*(j?.29:.225)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
+  f.pitch=Math.max(f.pitch,before-((j?.095:.12)+dive*.16)*dt);
   const lift=(1-flare)*response*(j?7.18:4.1)+flare*nearLift*(j?1.1:1.24)+down*(j?4.6:3.28);
   const bankSink=(j?11:3.5)*Math.max(0,.985-Math.cos(f.roll));
-  const target=(j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+climbPower*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
+  const target=(j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+climbPower*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-dive*(j?18:10)-sink-bankSink-Math.abs(f.roll)*.65;
   f.vy=damp(f.vy,target,j?2.05:2.4,dt);
   f.h+=f.vy*dt;
  }else{

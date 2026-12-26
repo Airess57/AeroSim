@@ -66,5 +66,9 @@ export function modes(t,accept){
  });stage(false)
  }
  function resolve(){return {map:pick(0,7),clock:[0,.52,0,1,2][pick(1,4)],precip:pick(2,3)-1,wind:prefs[3]===0?Math.floor(Math.random()*18):prefs[3]===1?0:prefs[4]}}
- return {show(){render();p.showModal();p.scrollTop=0},places,resolve,opened:()=>p.open}
+ return {setWeather(key,value){
+  if(key==='wind'){prefs[3]=value?2:1;if(value)prefs[4]=value}
+  else prefs[2]=value+1;
+  try{localStorage.setItem('routes1',JSON.stringify(prefs))}catch{}
+ },show(){render();p.showModal();p.scrollTop=0},places,resolve,opened:()=>p.open}
 }

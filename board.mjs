@@ -10,8 +10,12 @@ export function verify(jet,windy,log,map=4,windKt=undefined,side=1,entry=0,preci
  const f=initial(jet,side,entry);f.windy=windy;f.map=map;f.precip=precip;f.windKt=windKt;
  let mask=-1,input;
  for(const entry of log){
-  if(f.end||!Array.isArray(entry)||entry.length!==5||!entry.every(Number.isFinite))return;
-  const [dt,bits,x,y,gas]=entry;
+  if(f.end||!Array.isArray(entry)||(entry.length!==5&&entry.length!==7)||!entry.every(Number.isFinite))return;
+  const [dt,bits,x,y,gas,wind,rain]=entry;
+  if(entry.length===7){
+   if(!Number.isInteger(wind)||wind<0||wind>25||![0,1,2].includes(rain))return;
+   f.windKt=wind;f.windy=wind>0;f.precip=rain;
+  }
   if(dt<=0||dt>1/90||!Number.isInteger(bits)||bits<0||bits>127||Math.abs(x)>1||Math.abs(y)>1||gas<0||gas>100)return;
   if(mask!==bits){mask=bits;input=new Set(keys.filter((_,i)=>bits&(1<<i)))}
   if(!f.ground)f.throttle=gas;

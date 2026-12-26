@@ -43,3 +43,19 @@ for(const jet of [false,true,2])for(const entry of [1,2,3])for(const side of [-1
  while(!f.end&&log.length<9000){let x=f.ground?0:Math.max(-1,Math.min(1,-f.x*.05-f.vx*.16-f.roll*2.1));log.push([1/90,f.ground?64:0,x,0,f.throttle]);step(f,new Set(f.ground?['Space']:[]),1/90,{x,y:0})}
  assert.equal(f.end,'ok');assert.equal(verify(jet,false,log,4,undefined,side,entry)[0],f.score)
 }
+// Conditions toggled in pause are attached to the next physics sample.
+{
+ const f={...initial(true),windKt:0,precip:0},log=[];
+ for(let n=0;!f.end&&n<9000;n++){
+  const bits=f.ground?64:0,row=[1/90,bits,0,0,f.throttle];
+  if(n===100||n===300||n===1200){
+   f.windKt=n===100?4:0;f.precip=n===1200?1:0;
+   row.push(f.windKt,f.precip)
+  }
+  log.push(row);step(f,new Set(bits?['Space']:[]),row[0])
+ }
+ assert.equal(f.end,'ok');
+ assert.equal(verify(true,false,log,4,0)[0],f.score);
+ log[100][5]=26;assert.equal(verify(true,false,log,4,0),undefined);
+ log[100][5]=0;log[100][6]=3;assert.equal(verify(true,false,log,4,0),undefined)
+}
