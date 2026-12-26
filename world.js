@@ -285,13 +285,12 @@ export function createWorld(canvas){
  if(impact){plane.position.y=.78*scale;plane.rotation.z=f.end==='wing'?-Math.sign(roll)*.38:.17;plane.rotation.x=-.115;}
  if(finish>=0){
  const portrait=camera.aspect<1.09;
- const tour=f.end==='ok',k=clamp((finish-6.6)/.9,0,1),pull=tour?k*k*(3-2*k):1;
- const r=(1-pull)*Math.max(17,21/camera.aspect)*scale+pull*Math.max(j?41:35,(j?31:25)/camera.aspect)*scale;
- const a=tour?Math.PI*2*Math.min(1,finish/7.5)+Math.max(0,finish-7.5)*.142: -1.72+finish*.142;
+ const r=Math.max(j?41:35,(j?31:25)/camera.aspect)*scale;
+ const a=-1.72+finish*.142;
  const look=V(x,h+scale,-s);
  camera.position.copy(look).add(V(Math.sin(a),.34+.06*Math.cos(a*.82),Math.cos(a)).multiplyScalar(r));
  camera.lookAt(look);
- camera.rotateX(pull*(portrait?-.163:-.174));
+ camera.rotateX(portrait?-.163:-.174);
  if(impact&&finish<2){
   const blend=clamp((finish-.32)/1.68,0,1),k=blend*blend*(3-2*blend);
   const from=V(x+Math.sin(finish*47)*.16*scale,.95*scale+distance*(.236+finish*.09),-s+distance);

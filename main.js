@@ -329,14 +329,13 @@ function showResult(){
  $('butter').hidden=$('rollStatus').hidden=true;
  const crash=['short','hard','outside','fast','wing'].includes(f.end);
  stop();changeMode('result');outcomeText();
- $('outcome').classList.toggle('tour',f.end==='ok');
  if(crash){
   impactSound(jet);$('outcome').hidden=true;$('controls').hidden=false;$('flight').classList.add('impact');
  }
  const begun=performance.now();let prev=-1;
  function finish(now){
   const age=(now-begun)/1000;
-  if(age>=7.5)$('outcome').classList.remove('tour');if(crash&&age>=1.85&&$('outcome').hidden){$('outcome').hidden=false;$('controls').hidden=true;$('flight').classList.remove('impact')}
+  if(crash&&age>=1.85&&$('outcome').hidden){$('outcome').hidden=false;$('controls').hidden=true;$('flight').classList.remove('impact')}
   if(age-prev>1/50){resultTime=age;draw({...f,t:f.t+age},false,dusk,age);prev=age}
   raf=requestAnimationFrame(finish)
  }

@@ -21,8 +21,6 @@
 #modes>button{display:flex;margin:24px auto 12px;background:#ffb326;color:#101825;padding:14px 50px;font-weight:800;border-radius:10px}
 @media(max-width:950px){#modes section+section{grid-template-columns:1fr;gap:0;margin-top:6px}#modes section:first-of-type{grid-template-columns:repeat(2,1fr);gap:10px}#modes small{font-size:12px}#modes section:first-of-type button{aspect-ratio:1.7}}
 @media(max-height:530px) and (min-width:660px){#modes section:first-of-type{grid-template-columns:repeat(4,1fr)}}
-#outcome.tour #card{visibility:hidden}
-#outcome.tour{background:none}
 #mapChange{font:700 14px Text;color:#9ad0ff;text-decoration:underline;padding:6px 0}
 
 #modes #mapPreview{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:768/341;width:min(100%,120vh);border-radius:16px;background:#081729;animation:openMap .28s ease-out}
