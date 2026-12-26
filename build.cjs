@@ -1,4 +1,5 @@
 const fs=require('fs'), esbuild=require('esbuild');
+require('./obstacles.cjs');
 const read=p=>fs.readFileSync(p,'utf8');
 const url=(p,m)=>'data:'+m+';base64,'+fs.readFileSync(p).toString('base64');
 const roots=['node_modules/@fontsource-variable/manrope','node_modules/@fontsource/barlow-condensed'];

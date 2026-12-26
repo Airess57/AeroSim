@@ -124,7 +124,7 @@ export function lights(scene,plane,jet,gulf){
   beacon.material.opacity=.16+.84*Math.pow(.5+.5*Math.cos(t*5.23),5);
   fire.visible=impact>=0;
   if(fire.visible){
-   fire.position.set(f.x,.45*fire.scale.x,-f.s);
+   fire.position.set(f.x,.45*fire.scale.x+(f.strike?Math.max(0,f.h-4.9*impact*impact):0),-f.s);
    burst.scale.setScalar(6+impact*13);burst.material.opacity=Math.max(0,1-impact*1.55);
    fragments.forEach(([chip,dest],i)=>{
     const k=Math.min(1,impact/(.68+i%7*.12));chip.position.copy(dest).multiplyScalar(k);

@@ -8,7 +8,7 @@ export const DB={prepare:s=>({bind:(...a)=>()=>({results:sql.prepare(s).all(...a
 const request=async body=>(await board(new Request('https://example.com/api/board',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),DB)).json();
 function fly(f,log){
  while(!f.end){
-  const steer=f.jet===2&&f.t<10&&f.t%4<1.1;
+  const steer=f.jet===2&&f.t<10&&f.t%4<.85;
   const bits=f.ground?64:steer?(f.side>0?1:2):0;
   log.push([1/90,bits,0,0,f.throttle]);
   step(f,new Set(bits?[bits===64?'Space':bits===1?'KeyA':'KeyD']:[]),1/90)

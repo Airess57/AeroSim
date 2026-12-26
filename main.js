@@ -135,8 +135,8 @@ function renderPanel(){
  case 'help':case 'pause':case 'prefs':
   heading=dialog==='pause'?t('Fasilə','Paused'):dialog==='prefs'?t('Ayarlar','Settings'):controls();
   if(dialog!=='prefs'){
-   msg=t('Sola və ya sağa yönəlmək üçün qolu çək. İki ağ və iki qırmızı işıq düzgün eniş bucağını göstərir. Son 13 futda ↑ düyməsini basılı saxla. Təkərlər yerə dəyəndə əyləci bas.','Drag the stick to steer. Two white and two red lights indicate the target glide path. Hold ↑ below 13 ft, then brake on touchdown.');
-   if(jet)msg=t('İki ağ və iki qırmızı işığı izlə. 20 futda ↑ ilə burnu azca qaldır. RETARD elanında qazı sıfıra endir, yerə toxunanda əyləci bas.','Aim for two white and two red lights. Raise the nose gently at 20 ft. At RETARD, bring thrust to idle. Brake on touchdown.');
+   msg=t('Sola və ya sağa yönəlmək üçün qolu çək. İki ağ və iki qırmızı işıq düzgün eniş bucağını göstərir. Son 13 futda W düyməsini basılı saxla. Təkərlər yerə dəyəndə əyləci bas.','Drag the stick to steer. Two white and two red lights indicate the target glide path. Hold W below 13 ft, then brake on touchdown.');
+   if(jet)msg=t('İki ağ və iki qırmızı işığı izlə. 20 futda W ilə burnu azca qaldır. RETARD elanında qazı sıfıra endir, yerə toxunanda əyləci bas.','Aim for two white and two red lights. Raise the nose gently at 20 ft. At RETARD, bring thrust to idle. Brake on touchdown.');
    if(jet)msg+=t(' Spoylerlər avtomatik açılır. Əyləci saxlayanda 60 kt-dan yuxarı əks dartı qoşulur.','Spoilers deploy automatically. Hold the brake above 60 kt for reverse thrust.');
    msg=msg.replaceAll('↑','W')+t(' ↓ basılı qalanda qaz azalır, yerdə əyləc işə düşür. S yalnız burnu aşağı salır. STALL siqnalı səssiz rejimdə də işləyir.','Hold ↓ to reduce power and brake on the ground. The STALL alarm stays on even when muted.');
    msg=t('Sol düyməni basılı saxlayıb qolu çək. Dairədən kənarda da idarə edə bilərsən. ','Hold the left mouse button and drag the stick, even outside the circle. ')+msg.replace('Sola və ya sağa yönəlmək üçün qolu çək. ','').replace('Drag the stick to steer. ','');
@@ -304,7 +304,7 @@ function conclude(){
 function outcomeText(){
  const ok=f.end==='ok';
  resetText();const reasons={
-  wing:t('Qanad yerə toxundu. Enişdən əvvəl qanadları düzləndir.','Wing strike. Level the wings before touchdown.'),
+  wing:f.strike?(f.strike.tree?t('Qanad ağaca dəydi.','The wing struck a tree.'):t('Qanad maneəyə dəydi.','The wing struck an obstacle.')):t('Qanad yerə toxundu. Enişdən əvvəl qanadları düzləndir.','Wing strike. Level the wings before touchdown.'),
   overrun:t('Zolaq bitdi. Daha tez en və yerə dəyəndə əyləci bas.','You ran out of runway. Touch down earlier and brake immediately.'),
   course:t('Zolaqdan uzaqlaşdın. Mərkəz işıqlarını izlə.','You flew off course. Follow the approach lights.'),
   short:t('Zolağa çatmamış yerə dəydin.','You hit the ground before the runway.'),
@@ -320,6 +320,7 @@ function outcomeText(){
  $('summary').hidden=ok;
  $('card').classList.toggle('smooth',ok&&!!f.butter);
  if(ok&&f.hard)set('verdict',t('SƏRT ENİŞ','HARD LANDING'));
+ if(f.end==='wing')set('verdict',t('QANAD QIRILDI','WING BROKEN'));
  if(f.end==='gear')set('verdict',t('ŞASSİ SINDI','GEAR COLLAPSE'));
  if(ok&&f.butter)set('verdict','BUTTER LANDING');
  if(f.touch){

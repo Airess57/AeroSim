@@ -1,3 +1,4 @@
+import {wingHit} from './collision.mjs';
 // SI coordinates. s increases down the centerline from the threshold.
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 export const goal=jet=>jet===2?400:jet?453:205;
@@ -11,7 +12,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
  const j=f.jet,rate=j===2?2.25:j?1.95:2.9;
  f.t+=dt;
  f.ail=damp(f.ail,f.ground?0:side,rate*2.7,dt);
- f.elev=damp(f.elev,f.ground?0:up,rate*2.5,dt);
+ f.elev=damp(f.elev,f.ground?0:up,rate*2.1,dt);
  f.wind=f.windKt!==undefined?f.windKt:f.windy?8.3+Math.sin(f.t*1.24)*.82+.42*Math.cos(f.t*2.7):0;
  const thrust=axis('ArrowUp','ArrowDown');
  if(!f.ground)f.throttle=clamp(f.throttle+thrust*dt*36,0,100);
@@ -22,10 +23,13 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   const maxRate=j===2?.48:j?.44:.51, limit=j?1.14:.92;
   const command=f.ail*(.72+.28*f.ail*f.ail);
   const level=clamp(-f.roll*(j?.88:1.14),-maxRate*.8,maxRate*.8);
-  const restoring=1-smooth(Math.abs(f.ail)/.32);
-  const desired=command*maxRate+level*restoring;
+  const restoring=(1-smooth(Math.abs(f.ail)/.32))*(1-.72*Math.abs(side));
+  // Short inputs pick up sooner, with progressively less gain at larger banks.
+  const pickup=(j?.19:.66)*(1-smooth(Math.abs(f.roll)/.64));
+  const reversing=smooth(-f.ail*f.roll/.18);
+  const desired=command*(maxRate+(j?.065:.025)*reversing+pickup-(j?.08:.22)*smooth(Math.abs(f.roll)/.58))+level*restoring;
   const room=limit-Math.sign(desired)*f.roll;
-  f.rollRate=damp(f.rollRate,desired*smooth(room/.19),j?3.35:4.15,dt);
+  f.rollRate=damp(f.rollRate,desired*smooth(room/(j?.19:.29)),j?3.35:4.15,dt);
   f.roll=clamp(f.roll+f.rollRate*dt,-limit,limit);
   // Lateral travel builds after the bank, including during a reversal.
   f.vx=damp(f.vx,Math.sin(f.roll)*(j?15:11)+f.wind*.032,j?.87:1.13,dt);
@@ -38,7 +42,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   // At high thrust, pushing over redirects energy into speed instead of climb.
   const push=clamp(-f.elev,0,1),unload=1-.88*smooth(push);
   const climbPower=extra>0?extra*unload:extra;
-  f.pitch=damp(f.pitch,(j?.025:0)+f.elev*(j?.088:.119)+climbPower*.037+flare*.025*unload-Math.min(.09,sink*.017),rate,dt);
+  f.pitch=damp(f.pitch,(j?.025:0)+f.elev*(j?.088:.119)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
   const lift=f.elev>0?f.elev*(j?5.1-4.0*flare:3.55-2.31*flare):f.elev*(j?5:3.55);
   const bankSink=(j?11:3.5)*Math.max(0,.985-Math.cos(f.roll));
   const target=(j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+climbPower*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
@@ -52,21 +56,28 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   const braking=brake?(j?4.8+.7*f.spoiler:4.1):0;
   f.v=Math.max(0,f.v-dt*(drag+braking+1.85*f.reverse));
   f.vx=damp(f.vx,f.rudder*Math.min(3,f.v*.17),4.4,dt);
-  f.rollRate=0;f.pitch=damp(f.pitch,0,j?1.55:3,dt);f.roll=damp(f.roll,0,4,dt);
+  f.rollRate=0;
+  if(f.touch){
+   const elapsed=f.t-f.touch.t;
+   const settle=smooth((elapsed-(j?.63:.38))/(j?1.94:1.32));
+   f.pitch=f.touch.pitch*(1-settle)
+  }f.roll=damp(f.roll,0,4,dt);
   f.spoiler=damp(f.spoiler,j&&f.v>10?1:0,2.8,dt);
  }
  f.s+=dt*(f.v-(f.ground?0:f.wind*.30));f.x+=dt*f.vx;
  if(f.s>(j===true?2400:1200)*(f.map===2?.75:1)){f.end='overrun';return}
+ const hit=wingHit(f);
+ if(hit){f.strike=hit;f.end='wing';return}
  if(Math.abs(f.x)>52){f.end='course';return}
  if(!f.ground&&f.h<=0){
   f.h=0;
-  f.touch={x:f.x,v:f.v,g:1-f.vy/(9.81*(j?.32:.24)),sink:-f.vy,offset:Math.abs(f.x),s:f.s,t:f.t};
+  f.touch={pitch:Math.max(0,f.pitch),x:f.x,v:f.v,g:1-f.vy/(9.81*(j?.32:.24)),sink:-f.vy,offset:Math.abs(f.x),s:f.s,t:f.t};
   if(Math.abs(f.roll)>(j?.205:.30))f.end='wing';
   else if(f.s<0) f.end='short';
   else if(Math.abs(f.x)>17) f.end='outside';
   else if(f.touch.sink >= (j===2?3.85:j?4.8:4)) f.end='gear';
   else if(f.v>(j===2?74:j?83:43)) f.end='fast';
-  else {f.hard=f.touch.sink>=(j===2?2.3:j?3.15:2.65);f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
+  else {f.pitch=f.touch.pitch;f.hard=f.touch.sink>=(j===2?2.3:j?3.15:2.65);f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
  }
  if(f.ground){
   if(Math.abs(f.x)>17)f.end='excursion';

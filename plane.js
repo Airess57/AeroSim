@@ -1,7 +1,7 @@
 import * as T from 'three';
 export function aircraft(){
  const body=new T.Group(),white=0xf5f4ec,blue=0x102852,gold=0xffae16,black=0x1d2329,glass=0x294059;
- const materials=new Map(),gear=new T.Group();body.add(gear);let mount=body;
+ const materials=new Map(),legs=[],gear=new T.Group();body.add(gear);let mount=body;
  function mesh(geo,color){
  if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.47,metalness:.12,side:T.DoubleSide}));
  const m=new T.Mesh(geo,materials.get(color));mount.add(m);return m
@@ -38,9 +38,10 @@ export function aircraft(){
  rod([s*.637,.25,.25],[s*.4,.82,.25],.043,white);rod([s*.53,.12,1.35],[s*.44,.71,.36],.04,white);
  rod([s*.52,.15,1.35],[0,.53,1.35],.031,white);
  rod([s*.545,-.32,-.62],[s*3.68,.79,-.19],.045,white);
- mount=gear;rod([s*.46,-.28,.04],[s*1.15,-1.03,.38],.061,white);
- for(let j=0;j<2;j++)ell(s*1.15,-1.02,.38,j?.107:.09,j?.101:.23,j?.101:.23,j?white:black);mount=body;
- ell(s*1.15,-.935,.36,.124,.164,.39,white);
+ const strut=new T.Group();gear.add(strut);legs.push({strut,s});mount=strut;
+ rod([s*.46,-.28,.04],[s*1.15,-1.03,.38],.061,white);
+ for(let j=0;j<2;j++)ell(s*1.15,-1.02,.38,j?.107:.09,j?.101:.23,j?.101:.23,j?white:black);
+ ell(s*1.15,-.935,.36,.124,.164,.39,white);mount=body;
  }
  function wing(s,span,y,z,depth,color){
  const points=[],faces=[],n=18;
@@ -82,6 +83,12 @@ export function aircraft(){
   const flap=mesh(new T.BoxGeometry(2.34,.055,.34),0xcad2dc);flap.position.set(s*1.97,.815,.59);flap.rotation.x=.38;
   surfaces.push(f=>{ail.rotation.x=-s*f.ail*.32;ail.position.y=.91-.13*Math.sin(ail.rotation.x);tail.rotation.x=-f.elev*.34;tail.position.y=.285-.12*Math.sin(tail.rotation.x)})
  }
- body.userData.move=f=>{gear.position.y=f.compression||0;surfaces.forEach(fn=>fn(f));if(!f.end)body.userData.prop.rotation.z=f.t*64};
+ body.userData.move=f=>{gear.position.y=f.compression||0;
+  const k=f.collapse||0;
+  for(const {strut,s} of legs){
+   const a=k*.86;
+   strut.rotation.z=s*a;
+   strut.position.set(s*(1.15+.44*k-1.15*Math.cos(a)-1.02*Math.sin(a)),-1.02-1.15*Math.sin(a)+1.02*Math.cos(a),k*.42)
+  }surfaces.forEach(fn=>fn(f));if(!f.end)body.userData.prop.rotation.z=f.t*64};
  return body
 }

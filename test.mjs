@@ -147,7 +147,7 @@ for(const jet of [false,true,2]){
 for(const side of [-1,1]){
  const f=initial(2,side);
  while(!f.end)step(f,new Set(),1/90);
- assert.equal(f.end,'outside')
+ assert.equal(f.end,'wing');assert.equal(f.strike.side,side);
 }
 console.log('Normal, hard, collapsed gear and both offset approaches passed');
 
@@ -163,3 +163,20 @@ for(const [sink,result] of [[2,'normal'],[2.5,'hard'],[4,'gear']]){
  step(f,new Set(),1/90);assert.equal(f.end||(f.hard?'hard':'normal'),result)
 }
 console.log('Full thrust descent and hard mode limits passed')
+
+const treeRun=initial();
+while(!treeRun.end)step(treeRun,new Set(treeRun.t<3.2?['KeyD']:[]),1/90);
+assert.equal(treeRun.end,'wing');assert(treeRun.strike.tree);
+for(const j of [false,true,2]){
+ const f={...initial(j),h:.001,vy:-1,pitch:.08,x:0,s:100};
+ step(f,new Set(),1/90);
+ const pitch=f.pitch;
+ assert(f.ground);
+ for(let i=0;i<30;i++)step(f,new Set(['Space']),1/90);
+ assert.equal(f.pitch,pitch);
+ for(let i=0;i<90;i++)step(f,new Set(['Space']),1/90);
+ assert(f.pitch>0&&f.pitch<pitch);
+ for(let i=0;i<120;i++)step(f,new Set(['Space']),1/90);
+ assert.equal(f.pitch,0)
+}
+console.log('Tree and equipment strikes and delayed nose wheel contact OK')

@@ -150,9 +150,17 @@ export function airbus(gulf=false){
  }
  function landingGear(x,z,r,gap,side){
   const y=(gulf?-2.52:-4.1)+r,main=!!x;
-  rod([x,gulf?-.95:-1.54,z-.05],[x,y+.54,z],main?.148:.104,alloy);
-  const leg=new T.Group();body.add(leg);mount=leg;
-  moving.push(f=>leg.position.y=(f.compression||0)*(f.end==="gear"&&side?1+side*Math.sign(f.roll||f.x||1)*.2:1));
+  const leg=new T.Group(),pivot=new T.Group();body.add(pivot);pivot.add(leg);mount=leg;
+  const top=gulf?-.95:-1.54;
+  pivot.position.set(x,top,z);leg.position.set(-x,-top,-z);
+  rod([x,top,z-.05],[x,y+.54,z],main?.148:.104,alloy);
+  moving.push(f=>{
+   const k=f.collapse||0,angle=k*(gulf?1.12:1.06);
+   pivot.rotation.z=side*angle;
+   pivot.rotation.x=main?.23*k:angle;
+   pivot.position.y=top+(f.compression||0)-(top-y)*(1-Math.cos(angle));
+   pivot.position.z=z+(main?.48:.1)*k
+  });
   rod([x,y+.64,z],[x,y,z],main?.113:.089,titanium);
   rod([x,y+.35,z],[x,y,z],.098,titanium);
   rod([x,y+.59,z],[main?side*1.69:0,gulf?-1.06:-1.78,z+(main?-.78:1.09)],.077,alloy);

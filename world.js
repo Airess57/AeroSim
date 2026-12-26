@@ -42,19 +42,22 @@ function sky(scene,u){
  const mesh=new T.Mesh(new T.SphereGeometry(10500,32,24),m);scene.add(mesh);return mesh;
 }
 // Bake the static valley into a small set of unlit, vertex-coloured meshes.
-function valley(scene,u,terrain,map){
+function valley(scene,u,terrain,map,obstacle){
+ let layer=0;
  seed=771+map;
  const island=map===3,ice=map===7,sand=map===6,flat=[1,2,5].includes(map),city=map===5||map===4;
  let p=[],c=[];
  function tri(a,b,d,col,k=1){p.push(...a,...b,...d);for(let i=0;i<3;i++)c.push(col.r*k,col.g*k,col.b*k)}
  function quad(a,b,d,e,col,k=1){tri(a,b,d,col,k);tri(a,d,e,col,k)}
  function finish(){
+ layer++;
  let g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));
  const tile=new T.Mesh(g,groundMaterial(u));scene.add(tile);terrain.push(tile);p=[];c=[];
  }
  function strip(x,y,z,w,l,col){quad([x-w/2,y,z-l/2],[x+w/2,y,z-l/2],[x+w/2,y,z+l/2],[x-w/2,y,z+l/2],col)}
  function box(x,y,z,w,h,l,col){
+ obstacle?.(x,y,z,w,h,l,layer,0);
  const a=[x-w/2,y,z+l/2],b=[x+w/2,y,z+l/2],d=[x+w/2,y,z-l/2],e=[x-w/2,y,z-l/2];
  const top=([x,y,z])=>[x,y+h,z],u=top(a),v=top(b),m=top(d),n=top(e);
  quad(a,b,v,u,col,.62);quad(b,d,m,v,col,.88);quad(e,a,u,n,col,.45);quad(d,e,n,m,col,.75);quad(u,v,m,n,col,1.06);
@@ -125,6 +128,7 @@ function valley(scene,u,terrain,map){
  if(sand||(island&&(abs(x)>110||z>0||z< -1230))||((ice||map===2)&&x< -82)||(flat&&map!==2&&rnd()>(map===5?.67:.14)))return;
  let y=height(x,z)-.65;
  const col=forest[Math.floor(rnd()*5)],w=h*.215;
+ obstacle?.(x,y,z,2*w,h,2*w,layer,1);
  if(map===5&&x< -235&&z<220&&z>-1400&&h>9){
   const trunk=C(0x523c28);
   box(x,y,z,.65,h*.4,.65,trunk);
@@ -164,6 +168,8 @@ function valley(scene,u,terrain,map){
  tree(x,z,5+rnd()*10);
  }
  for(let i=0;i<450;i++){let z=rnd()*2180-1360;tree(river(z)+(i%2?1:-1)*(34+rnd()*16),z,4+rnd()*8)}
+ if(map===4||map===2)for(const s of [-1,1])for(let n=0;n<48;n++)
+  tree(s*(36+4*sin(n*3.1)+rnd()*8),116+n*9,6+rnd()*6);
  finish();
  const turf=map===1;
  const dark=C(turf?0x507937:ice?0x788696:0x626469),paint=C(0xf7f6ed),edge=C(0x51545a),yellow=C(0xffc02b);
@@ -264,6 +270,7 @@ function valley(scene,u,terrain,map){
     const x=X+a*23+rnd()*3,z=Z+b*23+rnd()*3,h=4+rnd()*2.8;
     if(abs(x)<23&&z<625)continue;
     planeShadow(x,z,11,10,h);
+    obstacle?.(x,h,z,12,3,12,layer,2);
     box(x,0,z,11,h,10,C(0xe2d4b8));
     const top=[x,h+3,z],p=[[x-6,h,z+6],[x+6,h,z+6],[x+6,h,z-6],[x-6,h,z-6]];
     for(let k=0;k<4;k++)tri(p[k],p[(k+1)%4],top,roof,[.82,1.22,.7,.55][k]);
@@ -358,6 +365,7 @@ function valley(scene,u,terrain,map){
  for(let i=0;i<4;i++)box(-28-i*4,0,-125,2,1.2,1.3,dark);
  finish();
 }
+export {valley};
 export function createWorld(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.72,12500);
@@ -407,22 +415,30 @@ export function createWorld(canvas){
  fade.addColorStop(0,'#fff');fade.addColorStop(.48,'#ffffff77');fade.addColorStop(1,'#ffffff00');
  ctx2.fillStyle=fade;ctx2.fillRect(0,0,96,96);
  const smokeMap=new T.CanvasTexture(puff);
- const clouds=Array.from({length:26},()=>{
+ const clouds=Array.from({length:60},()=>{
   const sprite=new T.Sprite(new T.SpriteMaterial({map:smokeMap,depthWrite:false}));
   scene.add(sprite);return sprite
  });
  function tyreSmoke(f,age,night){
+  const t=f.touch,broken=f.end==='gear';
+  const speed=t?clamp(f.v/Math.max(1,t.v),0,1):0;
   clouds.forEach((p,i)=>{
-   const side=i%2?1:-1,k=i>>1,delay=k*.019,a=age-delay;
-   p.visible=f.ground&&a>=0&&a<1.85;
+   const side=i%2?1:-1,k=i>>1,burst=k<10;
+   // Fixed touchdown plume plus recycled puffs along each rolling wheel track.
+   const a=burst?age:(age+(k-10)*.055)%1.1;
+   p.visible=age>=0&&(f.ground||broken)&&(burst?a<1.65:!broken&&a<=age&&speed>0);
    if(!p.visible)return;
-   const size=f.jet?1:.56,t=f.touch;
-   const radius=size*(.85+Math.sqrt(a)*5.1)*(1+.14*Math.sin(i*13));
-   p.position.set(t.x+side*((f.jet===2?2.33:f.jet?3.79:1.15)+a*.84)+a*(f.wind*.19+Math.cos(i*9)*.57),
-    size*(.24+a*(1.24+.46*Math.sin(i*7))),-t.s+(f.jet===2?1.74:f.jet?1.98:.38)-delay*t.v-t.v*.39*(1-Math.exp(-a*2.2)));
-   p.scale.set(radius*1.32,radius,1);
-   p.material.color.set(night?0x9db1c9:0xf1f5f8);
-   p.material.opacity=(.28+Math.min(.43,t.sink*.18))*(1-a/1.85)**2*(1-k/18)
+   const size=f.jet?1:.55,axle=f.jet===2?1.74:f.jet?1.98:.38;
+   const track=f.jet===2?2.33:f.jet?3.79:1.15;
+   const spread=Math.sin(i*13.73),drift=Math.cos(i*7.1);
+   const radius=size*(burst?1.18+Math.sqrt(a)*5.4:(.66+3.1*a)*(.6+.4*speed))*(1+.16*spread);
+   const trail=burst?-t.s-t.v*.16*(1-Math.exp(-3*a)):-f.s+f.v*a*.91;
+   p.position.set((burst?t.x:f.x-f.vx*a)+side*(track+a*.66)+a*(f.wind*.11+drift*.95)+spread*.24,
+     size*(.31+a*(1.47+.61*spread)),trail+axle+.21+drift*(burst?.75+a*2:.32));
+   p.scale.set(radius*1.35,radius,1);
+   p.material.color.set(night?0xa6b4cd:0xf2f5f8);
+   p.material.opacity=burst?(.49+Math.min(.32,t.sink*.12))*(1-a/1.65)**2:
+     .31*speed**1.25*(1-a/1.1)**1.6*(.9+.1*drift)
   })
  }
  let W=0,H=0;
@@ -444,12 +460,13 @@ export function createWorld(canvas){
  const age=f.touch?f.t-f.touch.t:-1;
  tyreSmoke(f,age,dusk===2);
  const broken=f.end==='gear';
- const collapse=broken?1-Math.exp(-9*Math.max(0,age)):0;
+ const crush=clamp(age/.66,0,1);
+ const collapse=broken?crush*crush*(3-2*crush)+.14*Math.sin(14*age)*Math.exp(-3*age):0;
  const compression=broken?(g?.98:j?1.43:.64)*collapse:f.ground&&f.touch?(j?.135:.047)*(1-Math.exp(-10*age))+
   Math.min(j?.31:.085,f.touch.sink*(j?.23:.078))*Math.exp(-4.5*age)*Math.sin(11*age):0;
  plane.position.set(x,h+(g?2.52:j?4.1:1.25)-compression+(f.ground?(g?1.74:j?1.98:.38)*Math.sin(pitch):0),-s);
  plane.rotation.set(pitch,-Math.atan2(vx,Math.max(f.v,20))*.72,-roll,'YXZ');
- plane.userData.move({...f,compression});
+ plane.userData.move({...f,compression,collapse});
  shadow.visible=!j;jetShade.visible=!!j;jetShade.material.map=g?gulfMask:busMask;
  jetShade.position.set(x-(h+3.4)*.55,.041,-s-(h+3.4)*.32);
  jetShade.rotation.order='YXZ';jetShade.rotation.y=plane.rotation.y;
@@ -471,19 +488,27 @@ export function createWorld(canvas){
   plane.rotation.z=-Math.sign(roll||x||1)*.085*collapse;
   plane.rotation.x=pitch*(1-collapse);
  }
- if(impact&&!broken){plane.position.y=.78*scale;plane.rotation.z=f.end==='wing'?-Math.sign(roll)*.38:.17;plane.rotation.x=-.115;}
+ const fall=f.strike?Math.max(0,h-4.9*finish*finish):0;
+ if(impact&&!broken){
+  plane.position.y=fall+.78*scale;
+  plane.rotation.z=f.end==='wing'?-(f.strike?.side||Math.sign(roll)||1)*.38:.17;plane.rotation.x=-.115;
+ }
  if(finish>=0){
  const portrait=camera.aspect<1.09;
  const r=Math.max(j?41:35,(j?31:25)/camera.aspect)*scale;
  const a=-1.72+finish*.142;
- const look=V(x,h+scale,-s);
+ const look=V(x,(f.strike?fall:h)+scale,-s);
  camera.position.copy(look).add(V(Math.sin(a),.34+.06*Math.cos(a*.82),Math.cos(a)).multiplyScalar(r));
  camera.lookAt(look);
  camera.rotateX(portrait?-.163:-.174);
  if(impact&&finish<2){
   const blend=clamp((finish-.32)/1.68,0,1),k=blend*blend*(3-2*blend);
-  const from=V(x+Math.sin(finish*47)*(broken?.035:.16)*scale,.95*scale+distance*(.236+finish*.09),-s+distance);
+  const from=V(x+Math.sin(finish*47)*(broken?.035:.16)*scale,fall+.95*scale+distance*(.236+finish*.09),-s+distance);
   const rotation=camera.quaternion.clone();
+  if(broken){
+   const arc=1-Math.exp(-finish*5);
+   from.set(x+distance*.59*arc,scale*(1.83+4.5*(1-arc)),-s+distance*(1-.81*arc))
+  }
   camera.position.lerp(from,1-k);camera.lookAt(look);camera.quaternion.slerp(rotation,k);
  }
  }else if(first){
