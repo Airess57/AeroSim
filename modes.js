@@ -1,0 +1,38 @@
+export function modes(t,accept){
+ const p=document.createElement('dialog');p.id='modes';document.body.append(p);
+ let prefs=[0,2,1,1,9];try{prefs=JSON.parse(localStorage.getItem('routes1'))||prefs}catch{}
+ const pick=(i,n)=>prefs[i]||1+Math.floor(Math.random()*n);
+ const places=()=>t(['Təsadüfi','Ot zolağı','Meşə','Ada','Dağ','Regional','Səhra','Qütb'],['Random','Grass strip','Forest','Island','Mountain','Regional','Desert','Polar']);
+ function render(){
+ p.replaceChildren();
+ function make(parent,tag,text,fn){
+ const e=document.createElement(tag);e.textContent=text;if(fn)e.onclick=fn;parent.append(e);return e
+ }
+ const row=make(p,'div','');make(row,'strong',t('Uçuş şəraiti','Flight conditions'));make(row,'button',t('Geri','Back'),()=>p.close());
+ const cards=make(p,'section',''),opts=make(p,'section','');
+ const subtitles=t(['Oyun seçsin','Tarlalar arasında','Qısa zolaq','Dəniz üzərindən','Vadidə eniş','Şəhər hava limanı','Açıq düzənlik','Qar və buz'],['Surprise me','Across the fields','Short runway','Over the sea','Valley approach','City airport','Open plains','Snow and ice']);
+ const titles=t(['Vaxt','Yağıntı','Külək'],['Time','Precipitation','Wind']);
+ const groups=[places(),t(['Təsadüfi','Sübh','Gündüz','Axşam','Gecə'],['Random','Dawn','Day','Dusk','Night']),t(['Təsadüfi','Yox','Yağış','Qar'],['Random','None','Rain','Snow']),t(['Təsadüfi','Sakit','Tənzimlə'],['Random','Calm','Custom'])];
+ groups.forEach((items,i)=>{
+ const block=i?make(opts,'div',''):cards;
+ if(i)make(block,'h3',titles[i-1]);
+ const bar=i?make(block,'nav',''):cards;
+ items.forEach((name,k)=>{
+ const b=make(bar,'button',i?name:'',()=>{prefs[i]=k;Array.from(bar.children).forEach((v,j)=>v.setAttribute('aria-pressed',k===j));if(i===3)slider.hidden=k!==2});
+ b.setAttribute('aria-pressed',prefs[i]===k);
+ if(!i){
+ const art=make(b,'i','');const tile=(v,j)=>{v.style.backgroundPosition=(j%2*100)+'% '+(Math.floor(j/2)*50)+'%'};
+ if(k)tile(art,k===7?3:k-1);else for(let j=0;j<6;j++)tile(make(art,'span',''),j);
+ make(b,'strong',name);make(b,'small',subtitles[k])
+ }
+ })
+ });
+ const slider=make(opts.lastChild,'label',''),range=make(slider,'input',''),out=make(slider,'b','');
+ slider.hidden=prefs[3]!==2;range.type='range';range.min=1;range.max=25;range.value=prefs[4];range.oninput=()=>{prefs[4]=+range.value;out.textContent=range.value+' kt'};range.oninput();
+ make(p,'button',t('Davam et','Continue'),()=>{
+ try{localStorage.setItem('routes1',JSON.stringify(prefs))}catch{}p.close();accept(resolve())
+ })
+ }
+ function resolve(){return {map:pick(0,7),clock:[0,.52,0,1,2][pick(1,4)],precip:pick(2,3)-1,wind:prefs[3]===0?Math.floor(Math.random()*18):prefs[3]===1?0:prefs[4]}}
+ return {show(){render();p.showModal();p.scrollTop=0},places,resolve,opened:()=>p.open}
+}

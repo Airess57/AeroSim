@@ -22,7 +22,7 @@ export function lights(scene,plane,jet){
  }
  for(let i=0;i<4;i++){papi.push(sizes.length);add(-28-i*4,1.36,-125,0xff2409,1.6)}
  for(let s=12;s<1200;s+=20)add(0,.055,-s,s<900?0xfafaff:0xff3222,.7);
- for(let s=20;s<1150;s+=38)add(72,.5,-s,0x4287ff,.8);
+ const airfieldStart=sizes.length;for(let s=20;s<1150;s+=38)add(72,.5,-s,0x4287ff,.8);
  add(95,41.2,-140,0xff220d,1.6,-1);
  for(let i=0;i<13;i++)add(65,7.25,-100-i*90,0xffdb8c,1);
  for(let i=0;i<200;i++)add(190+Math.sin(i*547)*45+68,4.5,-(i*53%1300),i%3?0xffca79:0xffe6bd,.44);
@@ -101,7 +101,7 @@ export function lights(scene,plane,jet){
  return (f,renderer,dusk,impact)=>{
   const t=f.t;
   const {strobe,beacon}=aircraftLights[f.jet?1:0];
-  runway.scale.z=f.jet?2:1;
+  geo.setDrawRange(0,[1,2,3,6,7].includes(f.map)?airfieldStart:sizes.length);runway.scale.z=(f.jet?2:1)*(f.map===2?.75:1);
   fire.scale.setScalar(f.jet?3.2:1);
   uniforms.time.value=t;uniforms.height.value=renderer.domElement.height;uniforms.fade.value=dusk?1:.84;
   const angle=Math.atan2(f.h+1.2,Math.max(1,(f.jet?250:125)-f.s))*180/Math.PI;

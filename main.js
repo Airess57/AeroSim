@@ -21,8 +21,11 @@ const hangar=()=>t('Anqar','Hangar');
 const rank=()=>t('Sıralama','Rankings');
 const controls=()=>t('İdarəetmə','Controls');
 const startText=()=>t('Uçuşa başla','Start flight');
-const windText=()=>windy?t('Dəyişkən · 7–10 kt','Variable · 7–10 kt'):t('Sakit · 0 kt','Calm · 0 kt');
-const weather=()=>dusk===2?t('Gecə','Night'):dusk?t('Axşam','Dusk'):t('Gündüz','Daylight');
+import {modes} from './modes.js';
+let setup={map:4,precip:0,wind:windy?9:0};
+const picker=modes(t,v=>{setup=v;dusk=v.clock;windy=v.wind>0;start()});
+const windText=()=>setup.wind?setup.wind+' kt':windy?t('Dəyişkən · 7–10 kt','Variable · 7–10 kt'):t('Sakit · 0 kt','Calm · 0 kt');
+const weather=()=>dusk===.52?t("Sübh","Dawn"):dusk===2?t('Gecə','Night'):dusk?t('Axşam','Dusk'):t('Gündüz','Daylight');
 function changeLanguage(){en=!en;store('en',en);translate()}
 const live=location.protocol==='https:'||location.port==='8482';
 const player=read('pilotKey',crypto.randomUUID().replaceAll('-',''));
@@ -93,7 +96,7 @@ function translate(){
  q('.specs>div:nth-child(3) strong').textContent=jet?'35.8 m':'11 m';
  set('easy',jet?t('Orta','Medium'):t('Asan','Easy'));set('startLabel',startText());
  group('footer small',t(['Məkan','Eniş zolağı','Günün vaxtı','Külək'],['Location','Runway','Time of day','Wind']));
- group('footer b',[t('Qafqaz vadisi','Caucasus Valley'),jet?'09  ·  2 400 m':'09  ·  1 200 m',weather(),windText()]);
+ group('footer b',[picker.places()[setup.map],setup.map===2?(jet?'09 · 1 800 m':'09 · 900 m'):jet?'09  ·  2 400 m':'09  ·  1 200 m',weather(),windText()]);
  group('#tele small',t(['SÜRƏT','HÜND.','V/S','KÜLƏK'],['SPEED','ALT','V/S','WIND']));
  set('gas',t('QAZ','THROTTLE'));set('idle',t('BOŞ GEDİŞ','IDLE'));set('brake',t('ƏYLƏC','BRAKE'));
  label('homeSound',$('sound').textContent);$('homeSound').setAttribute('aria-pressed',sound);
@@ -120,7 +123,7 @@ function helpRows(){return [
 ]}
 function renderPanel(){
  let rows=[],heading='',msg='',btn=t('Geri','Back'),action=closePanel;
- const settings=['help','pause','prefs'].includes(dialog);
+ $('windMode').hidden=mode==='paused';const settings=['help','pause','prefs'].includes(dialog);
  $('options').hidden=!settings;$('secondary').hidden=dialog!=='pause';
  switch(dialog){
  case 'help':case 'pause':case 'prefs':
@@ -134,7 +137,7 @@ function renderPanel(){
    rows=[...helpRows(),[t('Eniş göstəricisi','Landing guidance'),'I · ILS'],[t('Kameranı döndər','Orbit camera'),'Q / E'],[t('Yenidən başla','Restart'),'R']];
   }
   if(mode==='paused'){btn=t('Davam et','Resume');action=resume}
-  if(mode==='home'){btn=startText();action=start}
+  if(mode==='home'){btn=startText();action=()=>{hidePanel();picker.show()}}
   break;
  case 'stats':
   heading=t('Statistika','Statistics');msg=t('Bu brauzerdə tamamlanmış uçuşlar','Completed flights in this browser');
@@ -170,7 +173,7 @@ function changeMode(next){
  $('flight').classList.remove('impact');cancelAnimationFrame(raf);clear();hidePanel();mode=next;
  $('inspection').hidden=mode!=='inspect';$('brief').hidden=mode!=='brief';$('home').hidden=mode!=='home';$('flight').hidden=mode==='home';$('outcome').hidden=mode!=='result';$('controls').hidden=mode!=='fly'&&mode!=='paused';$('playing').hidden=mode!=='replay';
 }
-function home(){stop();changeMode('home')}
+function home(){stop();changeMode('home');translate()}
 let ils=false,dayRun=null;
 function daily(){
  const now=baku(),date=now.toISOString().slice(0,10),id=Math.floor(+now/86400000);
@@ -194,18 +197,22 @@ function briefing(){
  const fields=[upper(hangar()),t('TARİX','DATE'),t('YENİ UÇUŞA','NEXT FLIGHT')];
  const values=['#'+data.number,now.getUTCDate()+' '+t('YAN FEV MAR APR MAY İYN İYL AVQ SEN OKT NOY DEK','JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC').split(' ')[now.getUTCMonth()],clockText()];
  document.querySelectorAll('#dayRow div').forEach((el,i)=>{el.children[0].textContent=fields[i];el.children[1].textContent=values[i]});
- set('aptName',t('Qafqaz Vadisi Hava Limanı','Caucasus Valley Airport'));
- set('tries',weather()+'   ·   '+t('Bu gün '+data.tries+' cəhd',data.tries+(data.tries===1?' attempt today':' attempts today')));
- set('bWind',(windy?9:0)+' KT');q('#windRose svg').style.opacity=windy?1:.2;
+ set('aptName',picker.places()[setup.map]+' · '+(jet?2400:1200)*(setup.map===2?.75:1)+' m');
+ set('mapChange',t('Uçuş şəraitini dəyiş','Change conditions'));
+ set('day',t('Vaxt · ','Time · ')+weather());set('windMode',t('Külək · ','Wind · ')+windText());
+ set('tries',weather()+t(['',' · Yağış',' · Qar'],['',' · Rain',' · Snow'])[setup.precip]+'   ·   '+t('Bu gün '+data.tries+' cəhd',data.tries+(data.tries===1?' attempt today':' attempts today')));
+ set('bWind',setup.wind+' KT');q('#windRose svg').style.opacity=windy?1:.2;
  set('takeControl',t('UÇ','FLY'));set('bRank',upper(rank()));set('bStats',t('STATİSTİKA','STATISTICS'));
  set('bHow',t('NECƏ OYNAMALI','HOW TO PLAY'));set('bSettings',t('AYARLAR','SETTINGS'));
  const captions=t(['BURUN','YATIŞ','QAZ','KAMERA','ILS','DÖNDƏR','TƏKRAR'],['PITCH','BANK','POWER','CAMERA','ILS','ORBIT','RETRY']);
  $('quick').innerHTML=['WS','AD','↑↓','C','I','QE','R'].map((v,i)=>'<div>'+[...v].map(k=>'<kbd>'+k+'</kbd>').join('')+'<small>'+captions[i]+'</small></div>').join('');
 }
+function retryFlight(){setup=picker.resolve();windy=setup.wind>0;dusk=setup.clock;start()}
+function conditions(){return {map:setup.map,precip:setup.precip,windKt:setup.wind,windy,wind:setup.wind}}
 function start(){
  pending=null;notice='';set('onlineResult','');requestId++;
  stop();first=false;changeMode('brief');$('sheet').scrollTop=0;
- f={...initial(jet),preview:true};briefing();
+ f={...initial(jet),...conditions(),preview:true};briefing();
  try{draw??=createWorld($('view'));draw(f,false,dusk)}
  catch(e){console.error(e);home();openPanel('error');return}
  let prev=-1;
@@ -256,7 +263,7 @@ function launch(){
  pilot.value=pilot.value.normalize('NFC').replace(/[^-\p{L}\p{N}_ ]/gu,'').trim().slice(0,16)||fallback;
  store('alias',pilot.value);pilot.blur();
  dayRun=daily();dayRun.data.tries++;store(dayRun.key,dayRun.data);
- first=false;f=initial(jet);f.sweep=0;f.windy=windy;f.wind=windy?9:0;heightUntil=alertUntil=0;$('heightCue').hidden=$('warning').hidden=true;startSound(jet,sound);record=[{...f}];cameraText();resume()
+ first=false;f={...initial(jet),...conditions(),sweep:0};heightUntil=alertUntil=0;$('heightCue').hidden=$('warning').hidden=true;startSound(jet,sound);record=[{...f}];cameraText();resume()
 }
 $('briefLogo').append(q('.logo').cloneNode(true));
 bind('takeControl',launch);bind('backHome',home);bind('bSound',()=>$('sound').click());
@@ -273,7 +280,7 @@ function pause(){
 function conclude(){
  attempt=++stats.count;
  if(f.end==='ok'){
-  if(live){pending={name:pilot.value,windy:f.windy,log};set('onlineResult',t('Eniş yoxlanılır…','Checking landing…'));updateBoard(pending)}
+  if(live){pending={name:pilot.value,windy:f.windy,map:f.map,windKt:f.windKt,log};set('onlineResult',t('Eniş yoxlanılır…','Checking landing…'));updateBoard(pending)}
   stats.wins++;stats.top.push({id:attempt,jet,score:f.score,dist:Math.round(f.s)});
   dayRun.data.top.push(stats.top.at(-1));dayRun.data.top.sort((a,b)=>b.score-a.score||a.dist-b.dist);
   dayRun.data.top=dayRun.data.top.slice(0,5);if(dayRun.data.date===daily().data.date)store(dayRun.key,dayRun.data);
@@ -322,13 +329,14 @@ function showResult(){
  $('butter').hidden=$('rollStatus').hidden=true;
  const crash=['short','hard','outside','fast','wing'].includes(f.end);
  stop();changeMode('result');outcomeText();
+ $('outcome').classList.toggle('tour',f.end==='ok');
  if(crash){
   impactSound(jet);$('outcome').hidden=true;$('controls').hidden=false;$('flight').classList.add('impact');
  }
  const begun=performance.now();let prev=-1;
  function finish(now){
   const age=(now-begun)/1000;
-  if(crash&&age>=1.85&&$('outcome').hidden){$('outcome').hidden=false;$('controls').hidden=true;$('flight').classList.remove('impact')}
+  if(age>=7.5)$('outcome').classList.remove('tour');if(crash&&age>=1.85&&$('outcome').hidden){$('outcome').hidden=false;$('controls').hidden=true;$('flight').classList.remove('impact')}
   if(age-prev>1/50){resultTime=age;draw({...f,t:f.t+age},false,dusk,age);prev=age}
   raf=requestAnimationFrame(finish)
  }
@@ -500,22 +508,22 @@ drag('lever',(e,start)=>{
 bind('trainer',()=>selectAircraft(false));bind('airliner',()=>selectAircraft(true));
 bind('homeSound',()=>$('sound').click());
 bind('sound',()=>{sound=!sound;translate()});
-bind('help',()=>openPanel('help'));bind('fly',start);bind('pause',pause);bind('secondary',home);
+bind('help',()=>openPanel('help'));bind('fly',picker.show);bind('mapChange',picker.show);bind('pause',pause);bind('secondary',home);
 bind('language',changeLanguage);bind('switchLang',changeLanguage);bind('close',closePanel);
-bind('windMode',()=>{windy=!windy;store('wind5',windy);if(mode==='paused')f.windy=windy;translate()});
-bind('day',()=>{dusk=(Number(dusk)+1)%3;store('time5',dusk);translate();redraw()});
+bind('windMode',()=>{if(mode==='paused')return;windy=!windy;setup.wind=windy?9:0;store('wind5',windy);if(mode==='paused')f.windy=windy;translate()});
+bind('day',()=>{dusk=dusk===.52?0:(Number(dusk)+1)%3;store('time5',dusk);translate();redraw()});
 bind('hints',()=>{hints=!hints;store('hints',hints);translate()});
 bind('camera',()=>{first=!first;cameraText();hud()});
-bind('retry',start);bind('hangar',home);bind('replay',replay);bind('quit',showResult);
+bind('retry',retryFlight);bind('hangar',home);bind('replay',replay);bind('quit',showResult);
 for(const [id,dlg] of Object.entries({ranking:'rank',cup:'rank',how:'help',stats:'stats',prefs:'prefs'}))bind(id,()=>openPanel(dlg));
 if(!document.fullscreenEnabled)$('full').hidden=true;
 bind('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{}});
 document.addEventListener('fullscreenchange',translate);
 window.addEventListener('keydown',e=>{
- if(e.code==='Escape'&&!e.repeat){
+ if(picker.opened())return; if(e.code==='Escape'&&!e.repeat){
  if(mode==='inspect')start();else if(dialog)closePanel();else if(mode==='fly'||mode==='replay')pause();else home();return
  }
- if(!dialog&&e.code==='KeyR'&&!e.repeat&&['fly','result','replay'].includes(mode)&&!e.ctrlKey&&!e.metaKey){start();return}
+ if(!dialog&&e.code==='KeyR'&&!e.repeat&&['fly','result','replay'].includes(mode)&&!e.ctrlKey&&!e.metaKey){retryFlight();return}
  if(mode!=='fly'||e.altKey||e.ctrlKey||e.metaKey)return;
  if(e.code==='KeyI'&&!e.repeat){ils=!ils;hud()}
  if(e.code==='KeyC'&&!e.repeat)$('camera').click();

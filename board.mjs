@@ -1,9 +1,10 @@
 import {initial,step} from './flight.mjs';
 export const day=()=>new Date(Date.now()+14400000).toISOString().slice(0,10);
 export const keys=['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','Space'];
-export function verify(jet,windy,log){
+export function verify(jet,windy,log,map=4,windKt=undefined){
+ if(!Number.isInteger(map)||map<1||map>7||(windKt!==undefined&&(!Number.isInteger(windKt)||windKt<0||windKt>25)))return;
  if(!Array.isArray(log)||log.length>24000||typeof windy!=='boolean')return;
- const f=initial(jet);f.windy=windy;
+ const f=initial(jet);f.windy=windy;f.map=map;f.windKt=windKt;
  let mask=-1,input;
  for(const entry of log){
   if(f.end||!Array.isArray(entry)||entry.length!==5||!entry.every(Number.isFinite))return;
@@ -26,7 +27,7 @@ export async function board(req,db){
  const ops=[];
  if(log!==undefined){
   if(typeof name!=='string'||!/^[-\p{L}\p{N}_ ]{1,16}$/u.test(name)||!name.trim())return bad();
-  const result=verify(v.jet,v.windy,log);
+  const result=verify(v.jet,v.windy,log,v.map,v.windKt);
   if(!result)return bad();
   ops.push(db.prepare(`INSERT INTO landings VALUES(?,?,?,?,?,?,?,?)
    ON CONFLICT(day,jet,player) DO UPDATE SET name=excluded.name,score=excluded.score,dist=excluded.dist,sink=excluded.sink,stamp=excluded.stamp

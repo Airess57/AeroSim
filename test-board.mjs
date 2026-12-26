@@ -18,5 +18,10 @@ for(const jet of [false,true]){
  assert.equal((await request({...b,log:[]})).error,'invalid flight');
  assert.equal((await request({jet,player:a.player})).rows.filter(x=>x.mine).length,1);
 }
+for(let map=1;map<=7;map++)for(const jet of [true,false]){
+ const f={...initial(jet),map,windKt:5,windy:true},log=[];
+ while(!f.end){log.push([1/90,f.ground?64:0,0,0,f.throttle]);step(f,new Set(f.ground?['Space']:[]),1/90)}
+ assert.equal(f.end,'ok');assert.equal(verify(jet,true,log,map,5)[0],f.score)
+}
 sql.exec('DELETE FROM landings');
 console.log('Ranked flights, two pilots, duplicates, validation, aircraft separation OK')

@@ -12,7 +12,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
  f.t+=dt;
  f.ail=damp(f.ail,f.ground?0:side,rate*2.7,dt);
  f.elev=damp(f.elev,f.ground?0:up,rate*2.5,dt);
- f.wind=f.windy?8.3+Math.sin(f.t*1.24)*.82+.42*Math.cos(f.t*2.7):0;
+ f.wind=f.windKt!==undefined?f.windKt:f.windy?8.3+Math.sin(f.t*1.24)*.82+.42*Math.cos(f.t*2.7):0;
  const thrust=axis('ArrowUp','ArrowDown');
  if(!f.ground)f.throttle=clamp(f.throttle+thrust*dt*36,0,100);
  f.power=damp(f.power,f.throttle,j?1.16:2.3,dt);
@@ -53,7 +53,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   f.spoiler=damp(f.spoiler,j&&f.v>10?1:0,2.8,dt);
  }
  f.s+=dt*(f.v-(f.ground?0:f.wind*.30));f.x+=dt*f.vx;
- if(f.s>(j?2400:1200)){f.end='overrun';return}
+ if(f.s>(j?2400:1200)*(f.map===2?.75:1)){f.end='overrun';return}
  if(Math.abs(f.x)>52){f.end='course';return}
  if(!f.ground&&f.h<=0){
   f.h=0;
