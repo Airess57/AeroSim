@@ -1,3 +1,5 @@
+import {cockpit} from './cockpit.js';
+import {fracture} from './fracture.js';
 import {lights,groundMaterial} from './lights.js';
 import * as T from 'three';
 import {clamp} from './flight.mjs';
@@ -368,6 +370,7 @@ function valley(scene,u,terrain,map,obstacle){
 export {valley};
 export function createWorld(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+ const panels=new Map(),damage=fracture(renderer);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.72,12500);
  scene.fog=new T.FogExp2(0xb8d0e0,.000241);
  const u={paved:{value:1},stretch:{value:1},dusk:{value:1},eye:{value:V(0,0,0)},beam:{value:V(0,0,-1)}};
@@ -426,9 +429,9 @@ export function createWorld(canvas){
    const side=i%2?1:-1,k=i>>1,burst=k<10;
    // Fixed touchdown plume plus recycled puffs along each rolling wheel track.
    const a=burst?age:(age+(k-10)*.055)%1.1;
-   p.visible=age>=0&&(f.ground||broken)&&(burst?a<1.65:!broken&&a<=age&&speed>0);
+   p.visible=age>=0&&!f.belly&&(f.ground||broken||f.bouncing)&&(burst?a<1.65:!broken&&a<=age&&speed>0);
    if(!p.visible)return;
-   const size=f.jet?1:.55,axle=f.jet===2?1.74:f.jet?1.98:.38;
+   const size=(f.jet?1:.55)*(side===f.flat?1.9:1)*(1+(f.wet||0)*.64),axle=f.jet===2?1.74:f.jet?1.98:.38;
    const track=f.jet===2?2.33:f.jet?3.79:1.15;
    const spread=Math.sin(i*13.73),drift=Math.cos(i*7.1);
    const radius=size*(burst?1.18+Math.sqrt(a)*5.4:(.66+3.1*a)*(.6+.4*speed))*(1+.16*spread);
@@ -471,7 +474,7 @@ export function createWorld(canvas){
   function loose(m,i,leg){
    const nose=leg?i===2:i>=4,side=i%2?1:-1;
    const dt=age-(nose?.38:.12)-.024*(i%3);
-   m.visible=dt>=0&&(leg||j||i<2||i===4);
+   m.visible=!f.belly&&(!f.brokenSide||!nose&&side===f.brokenSide)&&dt>=0&&(leg||j||i<2||i===4);
    if(!m.visible)return;
    const r=leg?.13:nose?(g?.265:j?.37:.19):(g?.405:j?.578:.23);
    const duration=1.4+.22*i+(leg?.35:0),p=Math.min(1,dt/duration);
@@ -545,7 +548,7 @@ export function createWorld(canvas){
  sun.intensity=night?.51:dusk?1.25:2.25;
  illuminate(f,renderer,dusk,impact?finish:-1);
  if(broken){
-  plane.rotation.z=-Math.sign(roll||x||1)*.085*collapse;
+  plane.rotation.z=-(f.brokenSide||Math.sign(roll||x||1))*(f.brokenSide?.17:.085)*collapse;
   plane.rotation.x=pitch*(1-collapse);
  }
  const fall=f.strike?Math.max(0,h-4.9*finish*finish):0;
@@ -622,12 +625,18 @@ export function createWorld(canvas){
  drops.attributes.position.needsUpdate=true
  }
  // Decaying roll and pitch impulse in camera space, including cockpit and replay.
+ if(f.flat&&f.ground&&finish<0)camera.rotateZ(.009*Math.sin(f.s*2)*Math.min(1,f.v/20));
  if((broken||f.hard)&&age>=0&&age<1.6){
   const kick=(broken?.139:.049)*Math.exp(-(broken?3.25:5.6)*age);
   camera.rotateZ(Math.sign(roll||f.touch.x||1)*kick*Math.sin(17*age));
   camera.rotateX(kick*.57*Math.sin(26*age));
  }
- dome.position.copy(camera.position);renderer.render(scene,camera);
+ dome.position.copy(camera.position);damage(plane,f,finish);
+ renderer.render(scene,camera);
+ if(first){
+  if(!panels.has(j))panels.set(j,cockpit(j));
+  panels.get(j)(renderer,f,camera.aspect)
+ }
  }
  return draw;
 }

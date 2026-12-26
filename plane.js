@@ -83,10 +83,12 @@ export function aircraft(){
   const flap=mesh(new T.BoxGeometry(2.34,.055,.34),0xcad2dc);flap.position.set(s*1.97,.815,.59);flap.rotation.x=.38;
   surfaces.push(f=>{ail.rotation.x=-s*f.ail*.32;ail.position.y=.91-.13*Math.sin(ail.rotation.x);tail.rotation.x=-f.elev*.34;tail.position.y=.285-.12*Math.sin(tail.rotation.x)})
  }
- body.userData.move=f=>{gear.visible=!f.skid||f.t-f.touch.t<.16;gear.position.y=f.compression||0;
+ body.userData.move=f=>{gear.visible=!!f.brokenSide||!f.skid||f.t-f.touch.t<.16;gear.position.y=f.compression||0;
   const k=f.collapse||0;
   for(const {strut,s} of legs){
-   const a=k*.86;
+   strut.visible=!f.brokenSide||s!==f.brokenSide||f.t-f.touch.t<.16;
+   strut.scale.y=f.flat===s?.88:1;
+   const a=f.brokenSide&&s!==f.brokenSide?0:k*.86;
    strut.rotation.z=s*a;
    strut.position.set(s*(1.15+.44*k-1.15*Math.cos(a)-1.02*Math.sin(a)),-1.02-1.15*Math.sin(a)+1.02*Math.cos(a),k*.42)
   }surfaces.forEach(fn=>fn(f));if(!f.end)body.userData.prop.rotation.z=f.t*64};

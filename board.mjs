@@ -1,17 +1,18 @@
 import {initial,step} from './flight.mjs';
 export const day=()=>new Date(Date.now()+14400000).toISOString().slice(0,10);
-export const keys=['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','Space'];
-export function verify(jet,windy,log,map=4,windKt=undefined,side=1,entry=0){
+export const keys=['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','Space','KeyG','KeyT'];
+export function verify(jet,windy,log,map=4,windKt=undefined,side=1,entry=0,precip=0){
+ if(![0,1,2].includes(precip))return;
  if(!Number.isInteger(map)||map<1||map>7||(windKt!==undefined&&(!Number.isInteger(windKt)||windKt<0||windKt>25)))return;
  if(!Array.isArray(log)||log.length>24000||typeof windy!=='boolean')return;
  if(side!==1&&side!==-1)return;
  if(!Number.isInteger(entry)||entry<0||entry>3)return;
- const f=initial(jet,side,entry);f.windy=windy;f.map=map;f.windKt=windKt;
+ const f=initial(jet,side,entry);f.windy=windy;f.map=map;f.precip=precip;f.windKt=windKt;
  let mask=-1,input;
  for(const entry of log){
   if(f.end||!Array.isArray(entry)||entry.length!==5||!entry.every(Number.isFinite))return;
   const [dt,bits,x,y,gas]=entry;
-  if(dt<=0||dt>1/90||!Number.isInteger(bits)||bits<0||bits>127||Math.abs(x)>1||Math.abs(y)>1||gas<0||gas>100)return;
+  if(dt<=0||dt>1/90||!Number.isInteger(bits)||bits<0||bits>511||Math.abs(x)>1||Math.abs(y)>1||gas<0||gas>100)return;
   if(mask!==bits){mask=bits;input=new Set(keys.filter((_,i)=>bits&(1<<i)))}
   if(!f.ground)f.throttle=gas;
   step(f,input,dt,{x,y});
@@ -29,7 +30,7 @@ export async function board(req,db){
  const ops=[];
  if(log!==undefined){
   if(typeof name!=='string'||!/^[-\p{L}\p{N}_ ]{1,16}$/u.test(name)||!name.trim())return bad();
-  const result=verify(v.jet,v.windy,log,v.map,v.windKt,v.side,v.entry);
+  const result=verify(v.jet,v.windy,log,v.map,v.windKt,v.side,v.entry,v.precip);
   if(!result)return bad();
   ops.push(db.prepare(`INSERT INTO landings VALUES(?,?,?,?,?,?,?,?)
    ON CONFLICT(day,jet,player) DO UPDATE SET name=excluded.name,score=excluded.score,dist=excluded.dist,sink=excluded.sink,stamp=excluded.stamp

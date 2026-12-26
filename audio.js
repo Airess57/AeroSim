@@ -1,7 +1,7 @@
 // All buffers come from edited recordings in assets/. No network or system TTS.
 import samples from 'recorded-sounds';
 import {clamp,cues} from './flight.mjs';
-let high,horn,ctx,alarm,master,engine,rolling,playing=false,nextCue,until=0,queue=[],lastGround=false,spoken;
+let high,horn,ctx,alarm,master,engine,rolling,playing=false,nextCue,until=0,queue=[],bounced=false,lastGround=false,spoken;
 const buffers={},active=new Set();
 export function volume(on){
  if(alarm)alarm.gain.value=.48;
@@ -25,7 +25,7 @@ function play(key,rate=1,gain=1,loop=false){
  src.start();return {src,level,d:src.buffer.duration/rate}
 }
 export function stop(){
- high=horn=null;playing=false;queue=[];until=0;lastGround=false;rolling=engine=spoken=null;
+ high=horn=null;playing=false;queue=[];until=0;bounced=false;lastGround=false;rolling=engine=spoken=null;
  for(const src of active)src.stop();active.clear()
 }
 export function startSound(jet,on){
@@ -49,7 +49,9 @@ export function tick(f){
  if(f.stall&&!f.ground&&!f.end){
   if(!horn)horn=play('beep',1,.62,true)
  }else if(horn){horn.src.stop();horn=null}
- if(f.ground&&!lastGround){
+ if(f.bouncing&&!bounced)play('touch',f.jet?1.18:1.42,.76);
+ bounced=!!f.bouncing;
+ if(f.ground&&!lastGround&&!f.belly){
   lastGround=true;play('touch',f.jet?1.18:1.42,f.jet?.62:.44);rolling=play('wheels',1,0,true)
  }
  if(rolling){

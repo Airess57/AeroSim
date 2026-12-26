@@ -155,11 +155,12 @@ export function airbus(gulf=false){
   pivot.position.set(x,top,z);leg.position.set(-x,-top,-z);
   rod([x,top,z-.05],[x,y+.54,z],main?.148:.104,alloy);
   moving.push(f=>{
-   pivot.visible=!f.skid||f.t-f.touch.t<(main?.16:.38);
-   const k=f.collapse||0,angle=k*(gulf?1.12:1.06);
-   pivot.rotation.z=side*angle;
-   pivot.rotation.x=main?.23*k:angle;
-   pivot.position.y=top+(f.compression||0)-(top-y)*(1-Math.cos(angle));
+   const raised=1-(f.gear??1),failed=!f.brokenSide||side===f.brokenSide;
+   pivot.visible=raised<.99&&(!failed||!f.skid||f.t-f.touch.t<(main?.16:.38));
+   const k=failed?f.collapse||0:0,angle=k*(gulf?1.12:1.06);
+   pivot.rotation.z=side*(angle-raised*1.52);
+   pivot.rotation.x=main?.23*k:angle+raised*1.56;
+   pivot.position.y=top+raised*.32+(f.compression||0)-(top-y)*(1-Math.cos(angle));
    pivot.position.z=z+(main?.48:.1)*k
   });
   rod([x,y+.64,z],[x,y,z],main?.113:.089,titanium);
@@ -169,7 +170,7 @@ export function airbus(gulf=false){
   for(const sign of [-1,1]){
    const cx=x+sign*gap;
    const tyreGeo=new T.TorusGeometry(r*.718,r*.282,14,30);
-   const wheel=add(tyreGeo,tyre);wheel.rotation.y=pi/2;wheel.position.set(cx,y,z);wheel.scale.z=1.26;
+   const wheel=add(tyreGeo,tyre);wheel.rotation.y=pi/2;wheel.position.set(cx,y,z);wheel.scale.z=1.26;if(main)moving.push(f=>{wheel.scale.y=f.flat===side?.56:1});
    rod([cx-r*.26,y,z],[cx+r*.26,y,z],r*.49,alloy);
    orb(cx+sign*r*.27,y,z,r*.055,r*.346,r*.346,titanium);
    orb(cx+sign*r*.31,y,z,r*.064,r*.19,r*.19,alloy);

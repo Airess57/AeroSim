@@ -72,7 +72,7 @@ for(const jet of [false,true]){
  step(b,new Set(['ArrowDown']),1/60);
  assert.equal(b.throttle,45);
  const c=initial(jet);c.windy=true;
- for(let i=0;i<6000&&!c.end;i++)step(c,c.ground?down:new Set(),1/90);
+ for(let i=0;i<6000&&!c.end;i++)step(c,c.ground?down:new Set(),1/90,{x:c.ground?0:Math.max(-1,Math.min(1,-c.x*.05-c.vx*.16-c.roll*2.1)),y:0});
  assert.equal(c.end,'ok');
 }
 console.log('Pitch only S, down arrow, braking and arrow throttle passed');

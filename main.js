@@ -139,7 +139,7 @@ function renderPanel(){
    if(jet)msg=t('İki ağ və iki qırmızı işığı izlə. 20 futda W ilə burnu azca qaldır. RETARD elanında qazı sıfıra endir, yerə toxunanda əyləci bas.','Aim for two white and two red lights. Raise the nose gently at 20 ft. At RETARD, bring thrust to idle. Brake on touchdown.');
    if(jet)msg+=t(' Spoylerlər avtomatik açılır. Əyləci saxlayanda 60 kt-dan yuxarı əks dartı qoşulur.','Spoilers deploy automatically. Hold the brake above 60 kt for reverse thrust.');
    msg=msg.replaceAll('↑','W')+t(' ↓ basılı qalanda qaz azalır, yerdə əyləc işə düşür. S yalnız burnu aşağı salır. STALL siqnalı səssiz rejimdə də işləyir.','Hold ↓ to reduce power and brake on the ground. The STALL alarm stays on even when muted.');
-   msg=t('Sol düyməni basılı saxlayıb qolu çək. Dairədən kənarda da idarə edə bilərsən. ','Hold the left mouse button and drag the stick, even outside the circle. ')+msg.replace('Sola və ya sağa yönəlmək üçün qolu çək. ','').replace('Drag the stick to steer. ','');
+   msg=t('Sol düyməni basılı saxlayıb qolu çək. Dairədən kənarda da idarə edə bilərsən. ','Hold the left mouse button and drag the stick, even outside the circle. ')+msg.replace('Sola və ya sağa yönəlmək üçün qolu çək. ','').replace('Drag the stick to steer. ','');msg+=t(' T ilə yüksəlib yenidən yanaş. G550-də G ilə şassini aç.',' Press T to climb and rejoin final. Use G to extend the G550 gear.');
    rows=[...helpRows(),[t('Eniş göstəricisi','Landing guidance'),'I · ILS'],[t('Kameranı döndər','Orbit camera'),'Q / E'],[t('Yenidən başla','Restart'),'R']];
   }
   if(mode==='paused'){btn=t('Davam et','Resume');action=resume}
@@ -203,6 +203,7 @@ function briefing(){
  set('bSound',$('sound').textContent);$('bSound').setAttribute('aria-pressed',sound);
  set('typeName',modelName().toUpperCase()+'   /   RWY 09   ·   '+approach()+' KT');
  $('mission').innerHTML=t('Zolağın mərkəzinə yumşaq en. Tam xal üçün ilk <strong>'+goal(jet)+' m</strong> daxilində dayan.','Land gently on the centerline. For full points, stop within the first <strong>'+goal(jet)+' m</strong>.');
+ if(jet===2)$('mission').textContent+=t(' Şassi yığılıb. G ilə aç.',' Gear up. Press G to extend.');
  const fields=[upper(hangar()),t('TARİX','DATE'),t('YENİ UÇUŞA','NEXT FLIGHT')];
  const values=['#'+data.number,now.getUTCDate()+' '+t('YAN FEV MAR APR MAY İYN İYL AVQ SEN OKT NOY DEK','JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC').split(' ')[now.getUTCMonth()],clockText()];
  document.querySelectorAll('#dayRow div').forEach((el,i)=>{el.children[0].textContent=fields[i];el.children[1].textContent=values[i]});
@@ -210,7 +211,7 @@ function briefing(){
  set('mapChange',t('Uçuş şəraitini dəyiş','Change conditions'));
  set('day',t('Vaxt · ','Time · ')+weather());set('windMode',t('Külək · ','Wind · ')+windText());
  set('tries',weather()+t(['',' · Yağış',' · Qar'],['',' · Rain',' · Snow'])[setup.precip]+'   ·   '+t('Bu gün '+data.tries+' cəhd',data.tries+(data.tries===1?' attempt today':' attempts today')));
- set('bWind',setup.wind+' KT');q('#windRose svg').style.opacity=windy?1:.2;
+ set('bWind',setup.wind+' KT');q('#windRose svg').style.opacity=windy?1:.2;q('#windRose svg').style.transform='rotate('+(-approachSide*77)+'deg)';
  set('takeControl',t('UÇ','FLY'));set('bRank',upper(rank()));set('bStats',t('STATİSTİKA','STATISTICS'));
  set('bHow',t('NECƏ OYNAMALI','HOW TO PLAY'));set('bSettings',t('AYARLAR','SETTINGS'));
  $('mission').prepend(approachSide>0?t('Sağdan başlayırsan. Sola dön. ','Starting on the right. Turn left. '):t('Soldan başlayırsan. Sağa dön. ','Starting on the left. Turn right. '));
@@ -296,7 +297,7 @@ function pause(){
 function conclude(){
  attempt=++stats.count;
  if(f.end==='ok'){
-  if(live){pending={name:pilot.value,windy:f.windy,map:f.map,windKt:f.windKt,side:f.side,entry:f.entry,log};set('onlineResult',t('Eniş yoxlanılır…','Checking landing…'));updateBoard(pending)}
+  if(live){pending={name:pilot.value,windy:f.windy,map:f.map,windKt:f.windKt,precip:f.precip,side:f.side,entry:f.entry,log};set('onlineResult',t('Eniş yoxlanılır…','Checking landing…'));updateBoard(pending)}
   stats.wins++;stats.top.push({id:attempt,jet,score:f.score,dist:Math.round(f.s)});
   dayRun.data.top.push(stats.top.at(-1));dayRun.data.top.sort((a,b)=>b.score-a.score||a.dist-b.dist);
   dayRun.data.top=dayRun.data.top.slice(0,5);if(dayRun.data.date===daily().data.date)store(dayRun.key,dayRun.data);
@@ -313,7 +314,7 @@ function outcomeText(){
   short:t('Zolağa çatmamış yerə dəydin.','You hit the ground before the runway.'),
   outside:t('Zolaqdan kənara endin.','You touched down outside the runway.'),
   tail:f.tailAngle?t('Əsas təkərlər yerə dəyəndən sonra burun çox qalxdı və quyruq zolağa sürtündü.','The tail scraped the runway after main gear contact.'):t('Quyruq zolağa dəydi. Enişdə burun çox yuxarı idi.','The tail struck the runway. The nose was too high at touchdown.'),
-  gear:f.gearSpeed?t('Yüksək sürətdə əsas şassi zərbəyə tab gətirmədi.','Main gear collapsed during a high-speed touchdown.'):t('Zərbədən şassi sındı. Yerə toxunmazdan əvvəl enmə sürətini azalt.','The landing gear collapsed on impact. Reduce your descent rate before touchdown.'),
+  gear:f.belly?t('Şassi tam açılmamışdı. G ilə daha erkən aç.','Gear not locked. Extend earlier with G.'):f.brokenSide?t('Bir tərəfdə əsas şassi sındı.','One main gear collapsed.'):f.gearSpeed?t('Yüksək sürətdə əsas şassi zərbəyə tab gətirmədi.','Main gear collapsed during a high-speed touchdown.'):t('Zərbədən şassi sındı. Yerə toxunmazdan əvvəl enmə sürətini azalt.','The landing gear collapsed on impact. Reduce your descent rate before touchdown.'),
   fast:t('Sürət çox yüksək idi. 66 kt ilə yaxınlaş.','You landed too fast. Approach at 66 kt.'),
   excursion:t('Zolaqdan çıxdın. Əyləci basarkən mərkəz xəttini izlə.','You veered off the runway. Follow the centerline while braking.')
  };
@@ -326,7 +327,7 @@ function outcomeText(){
  if(ok&&f.hard)set('verdict',t('SƏRT ENİŞ','HARD LANDING'));
  if(f.end==='wing')set('verdict',t('QANAD QIRILDI','WING BROKEN'));
  if(f.end==='tail')set('verdict',t('QUYRUQ ZƏRBƏSİ','TAIL STRIKE'));
- if(f.end==='gear')set('verdict',t('ŞASSİ SINDI','GEAR COLLAPSE'));
+ if(f.end==='gear'&&f.belly)set('verdict',t('GÖVDƏ ÜSTƏ ENİŞ','BELLY LANDING'));else if(f.end==='gear')set('verdict',t('ŞASSİ SINDI','GEAR COLLAPSE'));
  if(ok&&f.butter)set('verdict','BUTTER LANDING');
  if(f.touch){
   const d=f.touch;
@@ -412,8 +413,8 @@ function replay(){
   time+=Math.max(0,now-previous)*speed/1000;previous=now;
   if(time>=f.t){showResult();return}
   while(i+1<record.length&&record[i+1].t<=time)i++;
-  const a=record[i],b=record[i+1]||a,k=(time-a.t)/(b.t-a.t||1),frame={...a};
-  for(const key of ['t','v','s','x','h','vx','pitch','roll','power','ail','elev','rudder','spoiler','reverse'])frame[key]=a[key]+k*(b[key]-a[key]);
+  const a=record[i],b=record[i+1]||a,k=a.passes!==b.passes?0:(time-a.t)/(b.t-a.t||1),frame={...a};
+  for(const key of ['t','v','s','x','h','vx','pitch','roll','power','ail','elev','rudder','spoiler','reverse','gear'])frame[key]=a[key]+k*(b[key]-a[key]);
   if(view===1)frame.sweep=-1.28;
   if(view===2)frame.sweep=2.58;
   instruments(frame);
@@ -425,13 +426,21 @@ function replay(){
 }
 function instruments(state){
  const v=state.v,h=state.h,vy=state.vy;
- set('windValue',Math.round(state.wind*(metric?1.852:1)));
+ set('windValue',(state.wind?(state.side<0?'←':'→'):'')+Math.round(state.wind*(metric?1.852:1)));
  $('speed').classList.toggle('danger',state.stall);
  $('sink').classList.toggle('danger',vy*196.85<(state.jet?-900:-650));
  set('speed',Math.round(v*(metric?3.6:1.94384)));set('alt',Math.round(h*(metric?1:3.28084)));
  set('sink',metric?vy.toFixed(1):Math.round(vy*196.85))
 }
 function hud(){
+ $('ops').hidden=!!(f.go||f.ground||f.bouncing||f.end);
+ $('gearCmd').hidden=jet!==2;
+ $('gearCmd').classList.toggle('locked',f.gear===1);
+ set('gearCmd','G · '+(f.gear===1?t('Şassi açıq','Gear down'):f.gear===0?t('Şassini aç','Extend gear'):t('Şassi','Gear')+' '+Math.round(f.gear*100)+'%'));
+ set('goCmd',t('T · İkinci yanaşma','T · Go around'));
+ $('circuit').style.opacity=f.go>5.55?1:0;
+ const note=f.go?t('İkinci yanaşma · Yüksəliş','Go-around · Climbing'):f.skid?'':f.bouncing?t('Sıçrayış','Bounce'):f.flat?t('Təkər partladı','Tyre burst'):f.wet>.35?t('Su üzərində sürüşmə','Aquaplaning'):jet===2&&f.h<32&&f.gear<1?t('Şassini aç · G','Gear down · G'):'';
+ $('advisory').hidden=!note;set('advisory',note);
  const badge=$('runwayDistance');
  badge.hidden=!f.ground;
  $('butter').hidden=!(f.butter&&f.ground&&f.t-f.touch.t<2.65);
@@ -474,8 +483,9 @@ function frame(now){
  if(mode!=='fly')return;
  let elapsed=clamp((now-last)/1000,0,.15);last=now;
  const input=braking?new Set([...keys,'Space']):keys;
- while(elapsed>0&&!f.end){let dt=Math.min(elapsed,1/90);if(live)log.push([dt,['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','Space'].reduce((b,k,i)=>b|(Number(input.has(k))<<i),0),stick.x,stick.y,f.throttle]);
+ while(elapsed>0&&!f.end){let dt=Math.min(elapsed,1/90);if(live)log.push([dt,['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','Space','KeyG','KeyT'].reduce((b,k,i)=>b|(Number(input.has(k))<<i),0),stick.x,stick.y,f.throttle]);
  step(f,input,dt,stick);
+ input.delete('KeyG');input.delete('KeyT');keys.delete('KeyG');keys.delete('KeyT');
  const orbit=Number(keys.has('KeyE'))-Number(keys.has('KeyQ'));
  f.sweep=first?0:orbit?f.sweep+orbit*dt*1.22:Math.atan2(Math.sin(f.sweep),Math.cos(f.sweep))*Math.exp(-dt*4);elapsed-=dt}
  for(const code of tick(f)){
@@ -591,6 +601,8 @@ bind('windMode',()=>{if(mode==='paused')return;windy=!windy;setup.wind=windy?9:0
 bind('day',()=>{dusk=dusk===.52?0:(Number(dusk)+1)%3;store('time5',dusk);translate();redraw()});
 bind('units',()=>{metric=!metric;store('metric',metric);translate();if(mode==='paused')hud()});
 bind('hints',()=>{hints=!hints;store('hints',hints);translate()});
+bind('gearCmd',()=>{if(mode==='fly'&&jet===2)keys.add('KeyG')});
+bind('goCmd',()=>{if(mode==='fly')keys.add('KeyT')});
 bind('camera',()=>{first=!first;cameraText();hud()});
 bind('retry',retryFlight);bind('hangar',home);bind('replay',replay);bind('quit',showResult);
 for(const [id,dlg] of Object.entries({ranking:'rank',cup:'rank',how:'help',stats:'stats',prefs:'prefs'}))bind(id,()=>openPanel(dlg));
@@ -603,11 +615,12 @@ window.addEventListener('keydown',e=>{
  }
  if(!dialog&&e.code==='KeyR'&&!e.repeat&&['fly','result','replay'].includes(mode)&&!e.ctrlKey&&!e.metaKey){retryFlight();return}
  if(mode!=='fly'||e.altKey||e.ctrlKey||e.metaKey)return;
+ if(!e.repeat&&(e.code==='KeyT'||jet===2&&e.code==='KeyG')){e.preventDefault();keys.add(e.code)}
  if(e.code==='KeyI'&&!e.repeat){ils=!ils;hud()}
  if(e.code==='KeyC'&&!e.repeat)$('camera').click();
  if(['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','Space','KeyQ','KeyE'].includes(e.code)){e.preventDefault();keys.add(e.code);if(['KeyW','KeyA','KeyS','KeyD'].includes(e.code))centerStick();else moveStick()}
 });
-window.addEventListener('keyup',e=>{keys.delete(e.code);moveStick()});
+window.addEventListener('keyup',e=>{if(!['KeyT','KeyG'].includes(e.code))keys.delete(e.code);moveStick()});
 window.addEventListener('blur',pause);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 function redraw(){if(mode==='inspect')return;if(draw&&mode!=='home'&&mode!=='replay')draw(f,mode==='result'?false:first,dusk,mode==='result'?resultTime:-1)}
