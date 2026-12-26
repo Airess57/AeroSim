@@ -1,0 +1,41 @@
+import {initial,step} from './flight.mjs';
+export const day=()=>new Date(Date.now()+14400000).toISOString().slice(0,10);
+export const keys=['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','Space'];
+export function verify(jet,windy,log){
+ if(!Array.isArray(log)||log.length>24000||typeof windy!=='boolean')return;
+ const f=initial(jet);f.windy=windy;
+ let mask=-1,input;
+ for(const entry of log){
+  if(f.end||!Array.isArray(entry)||entry.length!==5||!entry.every(Number.isFinite))return;
+  const [dt,bits,x,y,gas]=entry;
+  if(dt<=0||dt>1/90||!Number.isInteger(bits)||bits<0||bits>127||Math.abs(x)>1||Math.abs(y)>1||gas<0||gas>100)return;
+  if(mask!==bits){mask=bits;input=new Set(keys.filter((_,i)=>bits&(1<<i)))}
+  if(!f.ground)f.throttle=gas;
+  step(f,input,dt,{x,y});
+ }
+ if(f.end==='ok')return [f.score,Math.round(f.s),Math.round(f.touch.sink*196.85)]
+}
+const bad=()=>Response.json({error:'invalid flight'},{status:400});
+export async function board(req,db){
+ if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json')||+req.headers.get('content-length')>1800000)return bad();
+ const payload=await req.text();
+ if(payload.length>1800000)return bad();
+ let v;try{v=JSON.parse(payload)}catch{return bad()}
+ if(typeof v?.jet!=='boolean'||typeof v.player!=='string'||!/^[a-f0-9]{32}$/.test(v.player))return bad();
+ const {player,name,log}=v,jet=+v.jet,d=day();
+ const ops=[];
+ if(log!==undefined){
+  if(typeof name!=='string'||!/^[-\p{L}\p{N}_ ]{1,16}$/u.test(name)||!name.trim())return bad();
+  const result=verify(v.jet,v.windy,log);
+  if(!result)return bad();
+  ops.push(db.prepare(`INSERT INTO landings VALUES(?,?,?,?,?,?,?,?)
+   ON CONFLICT(day,jet,player) DO UPDATE SET name=excluded.name,score=excluded.score,dist=excluded.dist,sink=excluded.sink,stamp=excluded.stamp
+   WHERE excluded.score>score OR (excluded.score=score AND (excluded.sink<sink OR (excluded.sink=sink AND excluded.dist<dist)))`).bind(d,jet,player,name.trim(),...result,Date.now()));
+  ops.push(db.prepare('DELETE FROM landings WHERE day < ?').bind(d))
+ }
+ ops.push(db.prepare(`WITH ranked AS (SELECT name,score,dist,sink,player=? AS mine,
+ row_number() OVER(ORDER BY score DESC,sink,dist,stamp,player) AS pos FROM landings WHERE day=? AND jet=?)
+ SELECT * FROM ranked WHERE pos<=50 OR mine ORDER BY pos`).bind(player,d,jet));
+ const results=await db.batch(ops);
+ return Response.json({day:d,rows:results.at(-1).results},{headers:{'cache-control':'no-store'}})
+}

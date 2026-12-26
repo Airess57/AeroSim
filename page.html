@@ -1,0 +1,135 @@
+<!doctype html><html lang="az"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AeroSim · Sınaq uçuşu</title>
+<style>
+FONTS
+:root{color-scheme:dark;--gold:#ffbd37;--line:1px solid #d1e5ff32;--pad:clamp(24px,5.6vw,108px);font:600 16px Text,Arial,sans-serif;color:#f7fbff;background:#071320}
+*{box-sizing:border-box}body,h1,h2,p{margin:0}body{user-select:none;overflow:hidden}button{font:inherit;cursor:pointer;background:none;border:0;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:0;touch-action:manipulation;transition:background .15s,transform .15s}button:focus-visible{outline:3px solid white;outline-offset:4px}button:active{transform:scale(.97)}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+[hidden]{display:none!important}
+#home,#flight,#layer{position:fixed;inset:0}#home{isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(20px,4.6vh,60px) var(--pad) 0;overflow:auto}#home:before,#home:after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+#home:before{background:url(HERO) 57% 35% /cover no-repeat;z-index:-2}
+#home:after{background:linear-gradient(180deg,#05192f88,transparent 23%,transparent 61%,#051321b8 85%,#051220fa),linear-gradient(90deg,#041122c9,#05142570 28%,transparent 56%)}
+header,nav,.row,.logo,.specs,footer,.info,#tools{display:flex;align-items:center}header{justify-content:space-between}
+.logo{font:italic 700 32px/.95 Display,sans-serif;letter-spacing:.2px}.logo svg{width:44px;height:36px;stroke:none;fill:var(--gold);margin-right:8px}.gold{color:var(--gold)}.brand{font-size:14px;border-left:var(--line);margin-left:22px;padding:3px 0 3px 22px;color:#e5ecf4}
+nav,#tools{gap:12px}.ghost,.square{height:46px;border:var(--line);background:#0b1b2c99;border-radius:11px;backdrop-filter:blur(12px);font-size:14px;font-weight:700}.ghost{padding:0 18px}.square{width:46px}.ghost:hover,.square:hover{background:#47628199}
+article{margin:clamp(44px,10vh,126px) 0 4vh;width:max-content;text-shadow:0 2px 20px #06152580}
+.over{font-weight:800;letter-spacing:2.5px;font-size:12px;color:var(--gold);display:flex;align-items:center;gap:12px}.over:before{content:"";width:36px;height:3px;background:currentColor}
+h1{font:italic 700 clamp(66px,min(7.6vw,12.6vh),152px)/1.06 Display,Impact,sans-serif;letter-spacing:-.035em;margin:10px 0 16px -3px;text-transform:uppercase}
+article p{font-size:clamp(15px,1.25vw,21px);color:#e2e9f0;line-height:1.6;max-width:22em;text-wrap:pretty}
+.specs{margin:clamp(19px,3.2vh,40px) 0 clamp(23px,4.6vh,54px);gap:0}.specs>div+div{border-left:var(--line);padding-left:clamp(15px,1.7vw,32px);margin-left:clamp(15px,1.7vw,32px)}
+small,.cap{display:block;color:#b8c9db;font:600 clamp(12px,1vw,16px)/1.4 Text,sans-serif}.specs strong{font-size:clamp(18px,1.55vw,28px);line-height:1.6}.bars{display:inline-flex;gap:3px;align-items:end;height:15px;margin-right:7px}.bars i{background:#65e2ad;width:4px;border-radius:1px;height:7px}.bars i+i{height:11px;background:#ffffff55}.bars i+i+i{height:15px}
+.cta{background:var(--gold);color:#0c1926;min-height:clamp(54px,7.2vh,76px);padding:0 27px;border-radius:11px;font-size:clamp(16px,1.24vw,23px);font-weight:800;box-shadow:0 6px 24px #0003}.cta svg{stroke-width:2.25}.cta svg:last-child{margin-left:20px}.cta:hover{background:#ffd16d;transform:translateY(-2px)}
+footer{border-top:var(--line);padding:clamp(21px,4vh,54px) 0;justify-content:space-between;gap:16px}footer .info{gap:clamp(12px,1.25vw,24px);flex:1;justify-content:center}footer .info:first-child{justify-content:start}footer .info:last-child{justify-content:end}footer .info+div{border-left:var(--line)}footer svg{color:var(--gold);width:clamp(26px,2.35vw,42px);height:auto;stroke-width:1.6}footer b{display:block;font-size:clamp(15px,1.25vw,24px);margin-top:4px}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+#flight{touch-action:none;overflow:hidden;background:#799eae}
+#layer{display:grid;place-items:center;background:#040e1c91;backdrop-filter:blur(8px);padding:18px;z-index:5}
+#panel{background:linear-gradient(145deg,#152b42,#081626);width:min(480px,100%);border:var(--line);border-radius:20px;padding:30px;position:relative;max-height:100%;overflow:auto;box-shadow:0 18px 72px #0005}
+h2{font-size:29px;line-height:1.2;margin:14px 0}#panel p{font-size:15px;color:#c5d3e4;line-height:1.6;margin:12px 0 20px}#panel .cta,#panel .ghost{width:100%;margin-top:11px;min-height:48px}#close{position:absolute;right:18px;top:18px;width:36px;height:36px}#list div{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;border-top:var(--line);font-size:14px}kbd{display:inline-block;padding:4px 9px;background:#ffffff14;border:var(--line);border-radius:6px;font:700 13px Text,sans-serif}#list b{color:var(--gold);text-align:right}
+@media (max-aspect-ratio: 16/10){#home:before{background-size:107% auto;background-position:55% 0;mask-image:linear-gradient(#000 72%,transparent 98%)}article{margin-top:17vh}#home:after{background:linear-gradient(180deg,#05192f88,transparent 22%,transparent 51%,#051321aa 77%,#051220),linear-gradient(90deg,#041122b3,#0514255c 29%,transparent 52%)}}
+@media(max-width:1020px){:root{--pad:4.5vw}article p{max-width:20em}footer .info{gap:10px}footer{gap:8px}}
+@media(max-width:760px),(max-aspect-ratio: 11/10){.brand,.helptext{display:none}nav .ghost{padding:0;width:44px}.logo{font-size:26px}.logo svg{width:36px}#home{--pad:6vw}#home:before{background-size:auto min(60vh,90vw);background-position:88% 0;mask-image:linear-gradient(#000 min(33vh,54vw),transparent min(60vh,90vw))}#home:after{background:linear-gradient(#03122399,transparent 18%,transparent 30%,#05132045 46%,#051321 70%)}article{margin:min(31vh,50vw) 0 3vh;width:100%}article p{max-width:25em;font-size:14px}h1{font-size:clamp(50px,9vh,82px);margin:5px 0 10px}.over{font-size:10px}.specs{margin:15px 0 19px}.specs>div+div{margin-left:5vw;padding-left:5vw}article .cta{width:100%;min-height:50px}footer{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px 0 24px}footer .info,footer .info:last-child{justify-content:start}footer .info+div{border:0}footer b{font-size:14px;margin:0}footer svg{width:23px}small{font-size:11px}
+#panel{padding:23px}
+}
+@media(max-height:560px) and (orientation:landscape){#home{padding-top:14px;--pad:4vw}#home:before{background-size:cover;background-position:50% 43%;mask-image:none}#home:after{background:linear-gradient(90deg,#061525dd,transparent 60%),linear-gradient(transparent 68%,#051321)}article{margin:12px 0;width:max-content}h1{font-size:48px;margin:3px 0 6px}article p{font-size:12px;max-width:24em}.specs{margin:9px 0 12px}.specs strong{font-size:15px}.specs>div+div{margin-left:16px;padding-left:16px}article .cta,nav button{min-height:38px!important;height:38px!important;width:auto;font-size:14px}footer{display:flex;padding:10px 0;gap:5px}footer .info{flex:auto;gap:8px}footer svg{width:20px}footer b{font-size:12px;margin:0}small{font-size:10px}#panel{padding:16px 24px}}
+
+@media(min-width:761px) and (min-aspect-ratio:11/10) and (max-aspect-ratio:16/10){
+ #home:before{background-size:100% auto;background-position:center top;mask-image:linear-gradient(#000 53%,transparent min(56.25vw,99vh))}
+ article{margin-top:19vh}h1{font-size:6.55vw}
+}
+@media(min-width:761px) and (max-width:1220px) and (min-aspect-ratio:16/10){
+ h1{font-size:6.5vw}article p{max-width:25vw;font-size:clamp(13px,1.35vw,16px)}
+}
+@media(min-width:761px) and (min-aspect-ratio:16/10) and (max-aspect-ratio:16/9){#home:before{background-size:100% auto;background-position:top center;mask-image:linear-gradient(#000 79%,transparent 90%)}}
+@media (max-width:760px) and (orientation:portrait){#home:before{background-size:auto 78vw;background-position:right 0;mask-image:linear-gradient(#000 45vw,transparent 78vw)}#home{padding-top:20px}article{margin-top:47vw}}
+
+
+
+@media(max-width:415px){.specs>div+div{margin-left:4vw;padding-left:4vw}footer .info{gap:7px}}
+
+
+
+
+
+@media (min-width:761px) and (max-aspect-ratio:11/10){#home:before{background-position:right top;background-size:100% auto;mask-image:linear-gradient(#000 34vw,transparent 56vw)}article{margin-top:32vw}}
+
+FLIGHT_STYLE
+</style></head>
+<body>
+<main id="home">
+<header>
+<div class="row"><div class="logo"><svg viewBox="0 0 50 36"><path d="M1 28 33 3h14L18 28zM23 28 46 9l-8 19zM10 32h27l-1 3H6z"/></svg>AERO<span class="gold">SIM</span></div><span class="brand">Uçuş simulyatoru</span></div>
+<nav><button class="ghost lang" id="language">AZ / EN</button><button class="square" id="homeSound"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path id="waves" d="M17 8q4 4 0 8M20 5q6 7 0 14"/><path id="muted" d="m16 9 6 6m0-6-6 6"/></svg></button><button id="help" class="ghost" aria-label="İdarəetmə"><svg viewBox="0 0 24 24"><rect x="1" y="5" width="22" height="14" rx="3"/><path d="M5 9h.1M8.5 9h.1M12 9h.1M15.5 9h.1M19 9h.1M5 12h.1M8.5 12h.1M12 12h.1M15.5 12h.1M19 12h.1M8 15.5h8"/></svg><span class="helptext">İdarəetmə</span></button>
+<button class="square" id="full" aria-label="Tam ekran" title="Tam ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button></nav>
+</header>
+<article>
+<div class="over">SINAQ UÇUŞU</div>
+ <div id="fleet" role="group"><button id="trainer" aria-pressed="true">Cessna 172</button><button id="airliner" aria-pressed="false">Airbus A320</button></div>
+<h1>Cessna 172</h1>
+<p>Təyyarəni zolağın mərkəzinə yumşaq endir və mümkün qədər qısa məsafədə saxla.</p>
+<div class="specs"><div><small>Çətinlik</small><strong><span class="bars"><i></i><i></i><i></i></span><span id="easy">Asan</span></strong></div><div><small>Yaxınlaşma</small><strong>66 kt</strong></div><div><small>Qanad açımı</small><strong>11 m</strong></div></div>
+<button id="fly" class="cta"><svg viewBox="0 0 24 24"><path d="m2 17 20-6M4 14l-2-4 2-.6 3.5 2.3 4.1-1.3-5.5-6 2.5-.8 9.2 4.9 2.2-.6q3-.8 3 2l-19 5Z" stroke-width="1" fill="currentColor"/><path d="M3 21h18"/></svg><span id="startLabel">Uçuşa başla</span><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+</article>
+<footer>
+<div class="info"><svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.9"/></svg><div><small>Məkan</small><b>Qafqaz vadisi</b></div></div>
+<div class="info"><svg viewBox="0 0 24 24"><path d="M7 3h10l4.5 18h-19zM12 5v2m0 4v2m0 4v2M5 18h2m10 0h2"/></svg><div><small>Eniş zolağı</small><b>09 &nbsp;·&nbsp; 1 200 m</b></div></div>
+<div class="info"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg><div><small>Hava şəraiti</small><b id="weather"></b></div></div>
+<div class="info"><svg viewBox="0 0 24 24"><path d="M2 8h10a3 3 0 1 0-3-3M1 12h18a3 3 0 1 0-3-3M3 16h10a3 3 0 1 1-3 3"/></svg><div><small>Külək</small><b>Sakit · 0 kt</b></div></div>
+</footer></main>
+<svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M2 7h11m6 0h3M2 17h4m6 0h10"/><circle cx="16" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></symbol>
+<symbol id="cab" viewBox="0 0 24 24"><path d="M3 19V7Q12 1 21 7v12zM3 13h18M12 5v8M7 16h2m6 0h2"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 6 5 6m9-6h4q0 6-5 6m-4 3v6m-5 1h10"/></symbol>
+</defs></svg>
+<section id="flight" hidden><canvas id="view"></canvas>
+<div id="inspection" hidden>
+<div id="modelHeading">AIRBUS <span>A320</span></div><button id="leaveJet" class="ghost"></button>
+<div id="angles"></div></div>
+<div id="brief" hidden>
+<button id="showJet" class="ghost" hidden></button>
+<button id="backHome" class="ghost"></button>
+<section id="sheet">
+<div class="briefTop"><div id="briefLogo"></div><button id="bSound"></button></div>
+<div id="typeName"></div>
+<p id="mission"></p>
+<div id="dayRow"><div><small></small><b></b></div><div><small></small><b></b></div><div><small></small><b id="countdown"></b></div></div>
+<div id="airport"><div><strong id="aptName"></strong><small id="tries"></small></div><div id="windRose"><svg viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M13 1h6v18h8L16 31 5 19h8Z"/></svg><b id="bWind"></b></div></div>
+<div id="league" hidden><label><span id="pilotLabel"></span><input id="pilot" maxlength="16" autocomplete="off" spellcheck="false"></label><button id="invite"></button></div><button id="takeControl"></button>
+<div class="pair"><button id="bRank"></button><button id="bStats"></button></div>
+<div id="quick"></div>
+<div class="pair foot"><button id="bHow"></button><button id="bSettings"></button></div>
+</section></div>
+<div id="controls"><div id="ils" hidden><b>ILS</b><i id="loc"></i><i id="glide"></i></div>
+<div id="runwayDistance" hidden><span aria-hidden="true">▼</span><span id="distanceLabel"></span><b id="distanceMeters"></b></div>
+<div id="rollStatus" hidden></div><div id="butter" hidden>✦ BUTTER LANDING ✦</div>
+<div id="heightCue" hidden></div><div id="warning" hidden></div>
+<div id="cockpit" hidden><div class="hood"><span id="bank"></span><span id="course"></span><span id="engine"></span></div></div>
+<div id="tele" class="glass">
+<div><small></small><b id="speed"></b> <em>kt</em></div>
+<div><small></small><b id="alt"></b> <em>ft</em></div>
+<div><small>V/S</small><b id="sink"></b> <em>fpm</em></div>
+<div><small></small><b id="windValue">0</b> <em>kt</em></div>
+</div>
+<button class="glass" id="pause"><svg><use href="#sliders"/></svg></button>
+<button id="camera"><svg><use href="#cab"/></svg><span></span></button>
+<div id="stick" role="group" tabindex="0"><svg class="arrows" viewBox="0 0 100 100"><path d="M50 11v78M11 50h78" opacity=".28"/><path d="M46 15l4-4 4 4m-8 70 4 4 4-4M15 46l-4 4 4 4m70-8 4 4-4 4" stroke-width="2.5"/></svg><i id="knob"></i></div>
+<div id="lever">
+<label id="gas"></label>
+<div id="range" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-orientation="vertical"><i id="fill"></i><i id="handle"></i></div>
+<div id="idle"></div><button id="brake"></button>
+</div>
+<div id="hint" hidden></div>
+</div>
+<div id="playing" hidden><b></b><button class="glass" id="quit"></button><progress id="progress" value="0"></progress></div>
+<div id="outcome" hidden>
+<nav class="glass"><button id="how"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4 2.8q-1 .3-1 2m0 3v.2"/></svg></button><button id="cup"><svg><use href="#trophy"/></svg></button><button id="stats"><svg viewBox="0 0 24 24"><path d="M5 21V12m7 9V3m7 18V8" stroke-width="2.7"/></svg></button><button id="prefs"><svg><use href="#sliders"/></svg></button></nav>
+<button class="glass" id="hangar"></button>
+<div id="card">
+<div id="attempt"></div><h2 id="verdict"></h2><p id="reason"></p><p id="summary"></p><div id="landingData" hidden></div>
+<div id="onlineResult" role="status"></div><button id="retry"></button><div class="row"><button id="replay"></button><button id="ranking"></button></div>
+<small id="best"></small><small id="resetDay"></small>
+</div></div>
+</section>
+<div id="layer" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="title"><button class="square" id="close" aria-label="Bağla">✕</button><div class="over" id="tag">AEROSIM</div><h2 id="title"></h2><p id="message"></p><div id="options"><button id="sound"></button><button id="switchLang"></button><button id="day"></button><button id="windMode"></button><button id="hints"></button></div><div id="list"></div><button class="cta" id="primary"></button><button class="ghost" id="secondary"></button></section></div>
+<script>CODE</script></body></html>
+
+

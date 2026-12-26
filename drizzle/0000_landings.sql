@@ -1,0 +1,5 @@
+CREATE TABLE landings (
+ day TEXT NOT NULL, jet INTEGER NOT NULL, player TEXT NOT NULL, name TEXT NOT NULL,
+ score INTEGER NOT NULL, dist INTEGER NOT NULL, sink INTEGER NOT NULL, stamp INTEGER NOT NULL,
+ PRIMARY KEY(day,jet,player)
+);

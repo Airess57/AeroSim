@@ -1,0 +1,97 @@
+// SI coordinates. s increases down the centerline from the threshold.
+export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
+export const goal=jet=>jet?453:205;
+export const initial=(jet=false)=>({jet,x:4,s:jet?-1240:-820,h:jet?74:49,vy:jet?-3.71:-1.78,vx:0,v:jet?71:34,roll:0,rollRate:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
+const damp=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-dt*k));
+const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+export function step(f,keys,dt,stick={x:0,y:0}){
+ if(f.end)return;
+ const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
+ const side=clamp(stick.x+axis('KeyD','KeyA'),-1,1), up=clamp(stick.y+axis('KeyW','KeyS'),-1,1);
+ const j=f.jet,rate=j?1.95:2.9;
+ f.t+=dt;
+ f.ail=damp(f.ail,f.ground?0:side,rate*2.7,dt);
+ f.elev=damp(f.elev,f.ground?0:up,rate*2.5,dt);
+ f.wind=f.windy?8.3+Math.sin(f.t*1.24)*.82+.42*Math.cos(f.t*2.7):0;
+ const thrust=axis('ArrowUp','ArrowDown');
+ if(!f.ground)f.throttle=clamp(f.throttle+thrust*dt*36,0,100);
+ f.power=damp(f.power,f.throttle,j?1.16:2.3,dt);
+ f.rudder=damp(f.rudder,side,3.5,dt);
+ if(!f.ground){
+  // Command roll rate. Let angular momentum decay before changing direction.
+  const maxRate=j?.44:.51, limit=j?1.14:.92;
+  const command=f.ail*(.72+.28*f.ail*f.ail);
+  const level=clamp(-f.roll*(j?1.18:1.52),-maxRate,maxRate);
+  const restoring=1-smooth(Math.abs(f.ail)/.32);
+  const desired=command*maxRate+level*restoring;
+  const room=limit-Math.sign(desired)*f.roll;
+  f.rollRate=damp(f.rollRate,desired*smooth(room/.19),j?3.35:4.15,dt);
+  f.roll=clamp(f.roll+f.rollRate*dt,-limit,limit);
+  // Lateral travel builds after the bank, including during a reversal.
+  f.vx=damp(f.vx,Math.sin(f.roll)*(j?15:11)+f.wind*.032,j?.87:1.13,dt);
+  const extra=(f.power-45)/55, flare=smooth(((j?9:5.8)-f.h)/(j?3:1.6));
+  f.v=damp(f.v,(j?71:34)+extra*(j?25:13)-f.elev*(j?4:2.6),j?.26:.42,dt);
+  const minimum=(j?56:25.7)+Math.abs(f.roll)*4;
+  f.stall=f.v<minimum+(f.stall?1.4:0);
+  if(f.stall)f.roll+=Math.sin(f.t*7)*.045*dt;
+  const sink=Math.max(0,minimum-f.v)*.75;
+  f.pitch=damp(f.pitch,(j?.025:0)+f.elev*(j?.088:.119)+extra*.037+flare*.025-Math.min(.09,sink*.017),rate,dt);
+  const lift=f.elev>0?f.elev*(j?5.1-4.0*flare:3.55-2.31*flare):f.elev*(j?5:3.55);
+  const bankSink=(j?11:3.5)*Math.max(0,.985-Math.cos(f.roll));
+  const target=(j?-3.71+1.7*flare:-1.78)+extra*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
+  f.vy=damp(f.vy,target,j?2.05:2.4,dt);
+  f.h+=f.vy*dt;
+ }else{
+  const brake=keys.has('Space')||(keys.has('ArrowDown')&&f.throttle<=1);
+  if(brake&&f.brakeStart==null)f.brakeStart=f.s;
+  f.reverse=damp(f.reverse,j&&brake&&f.v>30.86?1:0,brake&&f.v>30.86?1.65:4,dt);
+  const drag=(j?.5:.59)+f.v*f.v*(j?.00032+.00012*f.spoiler:.00072);
+  const braking=brake?(j?4.8+.7*f.spoiler:4.1):0;
+  f.v=Math.max(0,f.v-dt*(drag+braking+1.85*f.reverse));
+  f.vx=damp(f.vx,f.rudder*Math.min(3,f.v*.17),4.4,dt);
+  f.rollRate=0;f.pitch=damp(f.pitch,0,j?1.55:3,dt);f.roll=damp(f.roll,0,4,dt);
+  f.spoiler=damp(f.spoiler,j&&f.v>10?1:0,2.8,dt);
+ }
+ f.s+=dt*(f.v-(f.ground?0:f.wind*.30));f.x+=dt*f.vx;
+ if(f.s>(j?2400:1200)){f.end='overrun';return}
+ if(Math.abs(f.x)>52){f.end='course';return}
+ if(!f.ground&&f.h<=0){
+  f.h=0;
+  f.touch={x:f.x,v:f.v,g:1-f.vy/(9.81*(j?.32:.24)),sink:-f.vy,offset:Math.abs(f.x),s:f.s,t:f.t};
+  if(Math.abs(f.roll)>(j?.205:.30))f.end='wing';
+  else if(f.s<0) f.end='short';
+  else if(Math.abs(f.x)>17) f.end='outside';
+  else if(f.vy < (j?-3.15:-2.65)) f.end='hard';
+  else if(f.v>(j?83:43)) f.end='fast';
+  else {f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
+ }
+ if(f.ground){
+  if(Math.abs(f.x)>17)f.end='excursion';
+  else if(f.v===0){
+   const {offset,sink}=f.touch;
+   f.score=Math.max(0,Math.round(100-(Math.max(0,f.s-(goal(j)))*(j?.04:.068)+offset*1.7+Math.max(0,sink-.6)*13)));
+   f.end='ok';
+  }
+ }
+}
+export const levels=[100,90,80,70,60,50,40,30,20,10,5,0];
+export function cues(){
+ let next=0,lastStall=-10,retard=false;
+ return f=>{
+  const events=[];
+  if(f.vy>0){
+   while(next>0&&f.h*3.28084>levels[next-1]+4)next--;
+   if(f.h>9)retard=false;
+   if(f.stall&&f.t-lastStall>=1.9){events.push('stall');lastStall=f.t}
+   return events
+  }
+  while(next<levels.length&&f.h*3.28084<=levels[next])events.push(levels[next++]);
+  if(!f.ground&&!f.end&&f.stall&&f.t-lastStall>=1.9){events.push('stall');lastStall=f.t}
+  if(!retard&&f.jet&&!f.ground&&!f.end&&!f.stall&&f.h<5.8&&f.vy<0&&f.throttle>5){events.push('retard');retard=true}
+  return events
+ }
+}
+
+
+
+
