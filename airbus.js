@@ -155,6 +155,7 @@ export function airbus(gulf=false){
   pivot.position.set(x,top,z);leg.position.set(-x,-top,-z);
   rod([x,top,z-.05],[x,y+.54,z],main?.148:.104,alloy);
   moving.push(f=>{
+   pivot.visible=!f.skid||f.t-f.touch.t<(main?.16:.38);
    const k=f.collapse||0,angle=k*(gulf?1.12:1.06);
    pivot.rotation.z=side*angle;
    pivot.rotation.x=main?.23*k:angle;

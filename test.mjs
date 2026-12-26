@@ -137,6 +137,7 @@ for(const jet of [false,true,2]){
  for(const [vy,expected] of [[-1,'normal'],[-3.6,'hard'],[-5.5,'gear']]){
   const f={...initial(jet),h:.001,x:0,vy,s:100};
   step(f,new Set(),1/90);
+  if(f.skid)while(!f.end)step(f,new Set(),1/90);
   assert.equal(f.end||(f.hard?'hard':'normal'),expected);
   if(expected!=='gear'){
    while(!f.end)step(f,new Set(['Space']),1/90);
@@ -160,7 +161,8 @@ for(const jet of [false,true,2]){
 }
 for(const [sink,result] of [[2,'normal'],[2.5,'hard'],[4,'gear']]){
  const f={...initial(2),s:30,x:0,h:.001,vy:-sink};
- step(f,new Set(),1/90);assert.equal(f.end||(f.hard?'hard':'normal'),result)
+ step(f,new Set(),1/90);if(f.skid)while(!f.end)step(f,new Set(),1/90);
+ assert.equal(f.end||(f.hard?'hard':'normal'),result)
 }
 console.log('Full thrust descent and hard mode limits passed')
 
@@ -180,3 +182,9 @@ for(const j of [false,true,2]){
  assert.equal(f.pitch,0)
 }
 console.log('Tree and equipment strikes and delayed nose wheel contact OK')
+
+for(const jet of [false,true,2]){
+ const f={...initial(jet),x:0};while(!f.end&&f.t<90)step(f,new Set(f.h<(jet===2?4:jet?6:5)?['KeyW']:[]),1/90);
+ assert.equal(f.end,'tail');assert(f.touch.angle>=11.5);
+ const g={...initial(jet),x:0,s:100,h:.001,vy:-6};step(g,new Set(),1/90);assert(g.skid&&!g.end);while(!g.end&&g.t<10){const s=g.s,v=g.v;step(g,new Set(),1/90);assert(g.s>=s&&g.v<=v)}assert.equal(g.end,'gear');assert(g.s>120&&g.v===0)
+}

@@ -2,11 +2,25 @@ import {wingHit} from './collision.mjs';
 // SI coordinates. s increases down the centerline from the threshold.
 export const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 export const goal=jet=>jet===2?400:jet?453:205;
-export const initial=(jet=false,side=1)=>({jet,side,x:jet===2?32*side:4,s:jet===2?-1080:jet?-1240:-820,h:jet===2?64:jet?74:49,vy:jet===2?-3.26:jet?-3.71:-1.78,vx:0,v:jet===2?62.25:jet?71:34,roll:0,rollRate:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
+export const initial=(jet=false,side=1,entry=0)=>({jet,side,entry,
+ x:entry?side*((jet===2?27:jet?19:11)+entry*2):jet===2?32*side:4,s:jet===2?-1080:jet?-1240:-820,h:jet===2?64:jet?74:49,vy:jet===2?-3.26:jet?-3.71:-1.78,vx:entry?side*(jet?1.8:1.15)*entry:0,v:jet===2?62.25:jet?71:34,roll:entry?side*.022*entry:0,rollRate:0,pitch:0,throttle:45,ground:false,t:0,ail:0,elev:0,rudder:0,power:45,stall:false,reverse:0,brakeStart:null,spoiler:0,wind:0,windy:false});
 const damp=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-dt*k));
 const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 export function step(f,keys,dt,stick={x:0,y:0}){
  if(f.end)return;
+ if(f.skid){
+  const t=f.touch;
+  f.t+=dt;
+  const p=clamp((f.t-t.t)/f.skid,0,1);
+  f.v=t.v*(1-p)**1.45;
+  f.s=t.s+t.v*f.skid*(1-(1-p)**2.45)/2.45;
+  f.x=t.x+t.drift*(1-(1-p)**2);
+  f.pitch=t.pitch*(1-smooth(p*3));
+  f.roll=t.bank*(1-p);
+  f.power*=Math.exp(-dt*3);
+  if(p===1)f.end='gear';
+  return
+ }
  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
  const side=clamp(stick.x+axis('KeyD','KeyA'),-1,1), up=clamp(stick.y+axis('KeyW','KeyS'),-1,1);
  const j=f.jet,rate=j===2?2.25:j?1.95:2.9;
@@ -42,7 +56,10 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   // At high thrust, pushing over redirects energy into speed instead of climb.
   const push=clamp(-f.elev,0,1),unload=1-.88*smooth(push);
   const climbPower=extra>0?extra*unload:extra;
-  f.pitch=damp(f.pitch,(j?.025:0)+f.elev*(j?.088:.119)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
+  // Sustained full back pressure in the flare raises the tail-strike risk.
+  f.pull=f.h<6.2&&up>.92?(f.pull||0)+dt:0;
+  const overpull=.124*smooth((f.pull-(j?3.7:6.05))/1.08);
+  f.pitch=damp(f.pitch,overpull+(j?.025:0)+f.elev*(j?.088:.119)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
   const lift=f.elev>0?f.elev*(j?5.1-4.0*flare:3.55-2.31*flare):f.elev*(j?5:3.55);
   const bankSink=(j?11:3.5)*Math.max(0,.985-Math.cos(f.roll));
   const target=(j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+climbPower*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
@@ -71,11 +88,16 @@ export function step(f,keys,dt,stick={x:0,y:0}){
  if(Math.abs(f.x)>52){f.end='course';return}
  if(!f.ground&&f.h<=0){
   f.h=0;
-  f.touch={pitch:Math.max(0,f.pitch),x:f.x,v:f.v,g:1-f.vy/(9.81*(j?.32:.24)),sink:-f.vy,offset:Math.abs(f.x),s:f.s,t:f.t};
+  f.touch={angle:f.pitch*180/Math.PI,bank:f.roll,drift:clamp(f.vx*.6,-2,2),pitch:Math.max(0,f.pitch),x:f.x,v:f.v,g:1-f.vy/(9.81*(j?.32:.24)),sink:-f.vy,offset:Math.abs(f.x),s:f.s,t:f.t};
   if(Math.abs(f.roll)>(j?.205:.30))f.end='wing';
   else if(f.s<0) f.end='short';
   else if(Math.abs(f.x)>17) f.end='outside';
-  else if(f.touch.sink >= (j===2?3.85:j?4.8:4)) f.end='gear';
+  else if(f.touch.angle>=11.5)f.end='tail';
+  else if(f.touch.sink >= (j===2?3.85:j?4.8:4)){
+   f.skid=clamp(f.v/19,1.9,3.55);
+   f.ground=true;f.vy=0;f.throttle=0;f.vx=0;f.stall=false;
+   return
+  }
   else if(f.v>(j===2?74:j?83:43)) f.end='fast';
   else {f.pitch=f.touch.pitch;f.hard=f.touch.sink>=(j===2?2.3:j?3.15:2.65);f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
  }

@@ -441,6 +441,65 @@ export function createWorld(canvas){
      .31*speed**1.25*(1-a/1.1)**1.6*(.9+.1*drift)
   })
  }
+ // Deterministic debris and scrape trails for live playback and recorded flights.
+ const debris=new T.Group();scene.add(debris);
+ const rubber=new T.MeshStandardMaterial({color:0x15171c,roughness:.91});
+ const steel=new T.MeshStandardMaterial({color:0xa7b0bc,metalness:.45});
+ const rim=new T.CylinderGeometry(.49,.49,.64,14);
+ const tyre=new T.CylinderGeometry(1,1,.57,22);
+ const wheels=Array.from({length:6},()=>{
+  const assembly=new T.Group();debris.add(assembly);
+  for(const [shape,mat] of [[tyre,rubber],[rim,steel]]){
+   const m=new T.Mesh(shape,mat);m.rotation.z=Math.PI/2;assembly.add(m)
+  }
+  return assembly
+ });
+ const shaftGeo=new T.CylinderGeometry(.085,.11,1,8);
+ const axles=Array.from({length:3},()=>{const a=new T.Mesh(shaftGeo,steel);debris.add(a);return a});
+ const sparks=Array.from({length:44},()=>{
+  const sprite=new T.Sprite(new T.SpriteMaterial({map:smokeMap,color:0xffbd48,blending:T.AdditiveBlending,depthWrite:false}));
+  debris.add(sprite);return sprite
+ });
+ const scars=[-1,1].map(()=>{
+  const m=new T.Mesh(new T.PlaneGeometry(1,1),new T.MeshBasicMaterial({color:0x201d19,transparent:true,opacity:.54,depthWrite:false}));
+  m.rotation.x=-Math.PI/2;debris.add(m);return m
+ });
+ function wreckage(f,age){
+  debris.visible=!!f.skid;
+  if(!debris.visible)return;
+  const j=f.jet,g=j===2,t=f.touch,track=g?2.33:j?3.79:1.15,mainZ=g?1.74:j?1.98:.38;
+  function loose(m,i,leg){
+   const nose=leg?i===2:i>=4,side=i%2?1:-1;
+   const dt=age-(nose?.38:.12)-.024*(i%3);
+   m.visible=dt>=0&&(leg||j||i<2||i===4);
+   if(!m.visible)return;
+   const r=leg?.13:nose?(g?.265:j?.37:.19):(g?.405:j?.578:.23);
+   const duration=1.4+.22*i+(leg?.35:0),p=Math.min(1,dt/duration);
+   const travel=duration*(p-.5*p*p);
+   const bounce=Math.abs(Math.sin(dt*(6.7+i*.65)))*Math.exp(-dt*1.53);
+   const x=t.x+side*((nose?0:track)+(leg?3:4+i*.75)*travel);
+   const z=-t.s+(nose?(g?-10.05:j?-13.12:-2.22):mainZ)-t.v*((age-dt)+travel*(leg?.51:.66));
+   m.rotation.set(travel*(leg?12:28),p*i*2,side*(leg?Math.PI/2+4*Math.PI*p:Math.PI*.5*p+4*Math.PI*p));
+   if(leg)m.scale.y=j?1.5:.65;else m.scale.setScalar(r);
+   m.position.set(x,r*(leg?1:1-.66*p)+bounce*(leg?1.4:2.6),z)
+  }
+  wheels.forEach((m,i)=>loose(m,i,false));axles.forEach((m,i)=>loose(m,i,true));
+  const fraction=f.v/t.v;
+  sparks.forEach((m,i)=>{
+   const a=(age+i*.173)% .56,side=i%2?1:-1;
+   m.visible=a<=age&&fraction>0;
+   if(!m.visible)return;
+   m.position.set(f.x+side*((j?1.08:.4)+a*(1.5+2*Math.sin(i))),.11+Math.max(0,a*(2+i%5-10*a)),-f.s+mainZ+f.v*a*.81);
+   m.scale.setScalar((j?.74:.42)*(1-a)*(.85+.32*Math.cos(i+age*38)));
+   m.material.opacity=Math.sqrt(fraction)*(1-a/.56);
+   m.material.color.set(i%3?0xffbb36:0xffffcc)
+  });
+  scars.forEach((m,i)=>{
+   m.position.set(t.x+(i?1:-1)*(j?1.03:.43)+(f.x-t.x)*.5,.028,-(f.s+t.s)*.5+mainZ);
+   m.scale.set(j?.26:.13,Math.hypot(f.s-t.s,f.x-t.x),1);
+   m.rotation.order='YXZ';m.rotation.y=-Math.atan2(f.x-t.x,f.s-t.s)
+  })
+ }
  let W=0,H=0;
  function draw(f,first,dusk=true,finish=-1){
  if(W!==innerWidth||H!==innerHeight){
@@ -459,10 +518,11 @@ export function createWorld(canvas){
  scene.fog.density=f.precip===1?.00092:f.precip===2?.00112:.000241;
  const age=f.touch?f.t-f.touch.t:-1;
  tyreSmoke(f,age,dusk===2);
- const broken=f.end==='gear';
- const crush=clamp(age/.66,0,1);
+ const broken=!!f.skid;
+ wreckage(f,age);
+ const crush=clamp(age/.54,0,1);
  const collapse=broken?crush*crush*(3-2*crush)+.14*Math.sin(14*age)*Math.exp(-3*age):0;
- const compression=broken?(g?.98:j?1.43:.64)*collapse:f.ground&&f.touch?(j?.135:.047)*(1-Math.exp(-10*age))+
+ const compression=broken?(g?.98:j?.92:.64)*collapse:f.ground&&f.touch?(j?.135:.047)*(1-Math.exp(-10*age))+
   Math.min(j?.31:.085,f.touch.sink*(j?.23:.078))*Math.exp(-4.5*age)*Math.sin(11*age):0;
  plane.position.set(x,h+(g?2.52:j?4.1:1.25)-compression+(f.ground?(g?1.74:j?1.98:.38)*Math.sin(pitch):0),-s);
  plane.rotation.set(pitch,-Math.atan2(vx,Math.max(f.v,20))*.72,-roll,'YXZ');
@@ -474,7 +534,7 @@ export function createWorld(canvas){
  shadow.scale.set(1,1,1);
  shadow.position.set(x-h*.5,.037,-s+h*.25);mat.opacity=.42*Math.exp(-h*.045);
  const distance=Math.max(24,19/camera.aspect)*scale;
- const impact=finish>=0&&['short','gear','outside','fast','wing'].includes(f.end);
+ const impact=finish>=0&&['short','gear','tail','outside','fast','wing'].includes(f.end);
  const night=dusk===2;u.dusk.value=Number(dusk);
  hemi.intensity=night?.62:1.77;sun.color.set(night?0x8faeff:0xffecd1);
  u.eye.value.set(x,impact?-300:h+1.48*scale,-s-2*scale);
@@ -483,13 +543,16 @@ export function createWorld(canvas){
  shaft.quaternion.setFromUnitVectors(V(0,0,-1),u.beam.value);
  scene.fog.color.set(night?0x162442:dusk?0xad989e:0xb8d0e0);
  sun.intensity=night?.51:dusk?1.25:2.25;
- illuminate(f,renderer,dusk,impact&&!broken?finish:-1);
+ illuminate(f,renderer,dusk,impact?finish:-1);
  if(broken){
   plane.rotation.z=-Math.sign(roll||x||1)*.085*collapse;
   plane.rotation.x=pitch*(1-collapse);
  }
  const fall=f.strike?Math.max(0,h-4.9*finish*finish):0;
- if(impact&&!broken){
+ if(f.end==='tail'){
+  plane.rotation.x=pitch;
+  plane.position.y=(g?2.52:j?4.1:1.25)+(g?1.74:j?1.98:.38)*Math.sin(pitch);
+ }else if(impact&&!broken){
   plane.position.y=fall+.78*scale;
   plane.rotation.z=f.end==='wing'?-(f.strike?.side||Math.sign(roll)||1)*.38:.17;plane.rotation.x=-.115;
  }
@@ -507,7 +570,7 @@ export function createWorld(canvas){
   const rotation=camera.quaternion.clone();
   if(broken){
    const arc=1-Math.exp(-finish*5);
-   from.set(x+distance*.59*arc,scale*(1.83+4.5*(1-arc)),-s+distance*(1-.81*arc))
+   from.set(x-distance*(.82-.14*arc),scale*(2.62+2.1*arc),-s+distance*(.13-.27*arc))
   }
   camera.position.lerp(from,1-k);camera.lookAt(look);camera.quaternion.slerp(rotation,k);
  }
@@ -521,6 +584,12 @@ export function createWorld(canvas){
   const aim=V(x,h+1.25*scale,-s);
   camera.position.sub(aim).applyAxisAngle(V(0,1,0),f.sweep).add(aim);
   camera.lookAt(aim);camera.rotateX(.084);
+ }
+ if(broken&&finish<0&&!first&&!f.orbit&&Math.abs(f.sweep||0)<.001){
+  const u=clamp(age/1.65,0,1),arc=u*u*(3-2*u);
+  const target=plane.position.clone();
+  camera.position.set(x-distance*.83*Math.sin(arc*1.44),scale*(6.9-4.28*arc),-s+distance*Math.cos(arc*1.44));
+  camera.lookAt(target);camera.rotateX(.1*(1-arc))
  }
  if(f.orbit){
   const {az,el,zoom}=f.orbit;
