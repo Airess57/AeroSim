@@ -244,3 +244,8 @@ nav .lang{gap:7px;width:auto;padding:0 13px;font-size:13px;color:#b5c4d6}
 #message{white-space:pre-line}
 #list div{overflow-wrap:anywhere;gap:9px}
 #list b{white-space:nowrap}
+#stick,#lever,#stick *,#lever *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none;-webkit-user-drag:none}
+#stick>*{pointer-events:none}
+#lever #handle{pointer-events:auto}
+#lever.dragging #handle{box-shadow:0 0 0 2px #65aefb,0 3px 12px #000a}
+@media(pointer:coarse){#lever{min-width:52px}#lever:before{content:"";position:absolute;inset:-6px -10px}}

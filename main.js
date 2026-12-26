@@ -422,26 +422,62 @@ function moveStick(){
  $('knob').style.left=(50+x/r*stickTravel*100)+'%';$('knob').style.top=(50-y/r*stickTravel*100)+'%'
 }
 function drag(id,move,release){
- let pid=null;const el=$(id);
- function finish(e){
-  if(pid===null||(e&&e.pointerId!==pid))return;
-  const pointer=pid;pid=null;activeDrags.delete(finish);
-  if(el.hasPointerCapture(pointer))el.releasePointerCapture(pointer);
-  el.classList.remove('dragging');release()
+ const el=$(id);
+ let owner=null,kind='';
+ function finish(){
+  if(owner===null)return;
+  const pointer=owner,wasPointer=kind==='pointer';
+  owner=null;kind='';activeDrags.delete(finish);
+  el.classList.remove('dragging');
+  if(wasPointer&&el.hasPointerCapture?.(pointer))el.releasePointerCapture(pointer);
+  release()
+ }
+ function startDrag(type,key,point){
+  if(mode!=='fly'||owner!==null)return;
+  owner=key;kind=type;activeDrags.add(finish);
+  el.classList.add('dragging');
+  if(type==='pointer'){
+   try{el.setPointerCapture(key)}catch{} // Window listeners also cover missing capture.
+  }
+  move(point,true)
+ }
+ const prevent=e=>{if(e.cancelable)e.preventDefault()};
+ const nativeTouch='ontouchstart' in window;
+ if(nativeTouch){
+  // Touch targets stay tied to the original finger, even outside the pad.
+  el.addEventListener('touchstart',e=>{
+   if(mode!=='fly')return;
+   prevent(e);
+   if(kind==='touch'&&!Array.from(e.touches).some(p=>p.identifier===owner))finish();
+   if(e.changedTouches.length)startDrag('touch',e.changedTouches[0].identifier,e.changedTouches[0])
+  },{passive:false});
+  el.addEventListener('touchmove',e=>{
+   if(kind!=='touch')return;
+   prevent(e);
+   const point=Array.from(e.touches).find(p=>p.identifier===owner);
+   if(!point)finish();else move(point,false)
+  },{passive:false});
+  function ended(e){
+   if(kind==='touch'&&!Array.from(e.touches).some(p=>p.identifier===owner))finish()
+  }
+  for(const name of ['touchend','touchcancel'])window.addEventListener(name,ended,true)
  }
  el.onpointerdown=e=>{
-  if(mode!=='fly'||pid!==null||e.button!==0)return;
-  e.preventDefault();pid=e.pointerId;el.setPointerCapture(pid);
-  activeDrags.add(finish);el.classList.add('dragging');move(e)
+  if((nativeTouch&&e.pointerType==='touch')||e.button!==0||mode!=='fly')return;
+  prevent(e);startDrag('pointer',e.pointerId,e)
  };
- el.onpointermove=e=>{
-  if(pid!==e.pointerId||mode!=='fly')return;
-  if(e.pointerType==='mouse'&&!(e.buttons&1)){finish(e);return}
-  move(e)
- };
- el.onpointerup=el.onpointercancel=el.onlostpointercapture=finish;
- el.oncontextmenu=e=>e.preventDefault()
+ const owns=e=>kind==='pointer'&&owner===e.pointerId;
+ window.addEventListener('pointermove',e=>{
+  if(!owns(e))return;
+  if(e.pointerType==='mouse'&&!(e.buttons&1)){finish();return}
+  move(e,false)
+ },true);
+ for(const name of ['pointerup','pointercancel'])window.addEventListener(name,e=>{if(owns(e))finish()},true);
+ el.onlostpointercapture=e=>{if(e.target===el&&owns(e))finish()};
+ el.oncontextmenu=el.onselectstart=el.ondragstart=prevent;
 }
+window.addEventListener('pagehide',clear);
+window.addEventListener('orientationchange',clear);
 function aimStick(e){
  const b=$('stick').getBoundingClientRect(),x=(e.clientX-b.left-b.width/2)/(b.width*stickTravel),y=(b.top+b.height/2-e.clientY)/(b.height*stickTravel);
  const len=Math.max(1,Math.hypot(x,y));
@@ -449,11 +485,18 @@ function aimStick(e){
 }
 function centerStick(){stick.x=stick.y=0;moveStick()}
 drag('stick',aimStick,centerStick);
-drag('range',e=>{
- if(f.ground)return;
- const b=$('range').getBoundingClientRect();f.throttle=100*clamp((b.bottom-e.clientY)/b.height,0,1);hud()
-},()=>{});
-drag('brake',()=>{braking=true;hud()},()=>{braking=false});
+let grabOffset=0;
+drag('lever',(e,start)=>{
+ const b=$('range').getBoundingClientRect();
+ const raw=e.clientY;
+ const handle=b.bottom-b.height*f.throttle/100;
+ if(start)grabOffset=!braking&&Math.abs(raw-handle)<12&&raw<b.bottom+6?raw-handle:0;
+ const y=raw-grabOffset;
+ const brakeAt=b.bottom+Math.min(10,b.height*.08);
+ braking=y>(braking?b.bottom+2:brakeAt);
+ if(!f.ground)f.throttle=100*clamp((b.bottom-y)/b.height,0,1);
+ hud()
+},()=>{braking=false;grabOffset=0;if(mode==='fly')hud()});
 bind('trainer',()=>selectAircraft(false));bind('airliner',()=>selectAircraft(true));
 bind('homeSound',()=>$('sound').click());
 bind('sound',()=>{sound=!sound;translate()});
