@@ -21,7 +21,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   // Command roll rate. Let angular momentum decay before changing direction.
   const maxRate=j===2?.48:j?.44:.51, limit=j?1.14:.92;
   const command=f.ail*(.72+.28*f.ail*f.ail);
-  const level=clamp(-f.roll*(j?1.18:1.52),-maxRate,maxRate);
+  const level=clamp(-f.roll*(j?.88:1.14),-maxRate*.8,maxRate*.8);
   const restoring=1-smooth(Math.abs(f.ail)/.32);
   const desired=command*maxRate+level*restoring;
   const room=limit-Math.sign(desired)*f.roll;
@@ -35,10 +35,13 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   f.stall=f.v<minimum+(f.stall?1.4:0);
   if(f.stall)f.roll+=Math.sin(f.t*7)*.045*dt;
   const sink=Math.max(0,minimum-f.v)*.75;
-  f.pitch=damp(f.pitch,(j?.025:0)+f.elev*(j?.088:.119)+extra*.037+flare*.025-Math.min(.09,sink*.017),rate,dt);
+  // At high thrust, pushing over redirects energy into speed instead of climb.
+  const push=clamp(-f.elev,0,1),unload=1-.88*smooth(push);
+  const climbPower=extra>0?extra*unload:extra;
+  f.pitch=damp(f.pitch,(j?.025:0)+f.elev*(j?.088:.119)+climbPower*.037+flare*.025*unload-Math.min(.09,sink*.017),rate,dt);
   const lift=f.elev>0?f.elev*(j?5.1-4.0*flare:3.55-2.31*flare):f.elev*(j?5:3.55);
   const bankSink=(j?11:3.5)*Math.max(0,.985-Math.cos(f.roll));
-  const target=(j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+extra*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
+  const target=(j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+climbPower*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-sink-bankSink-Math.abs(f.roll)*.65;
   f.vy=damp(f.vy,target,j?2.05:2.4,dt);
   f.h+=f.vy*dt;
  }else{
@@ -61,15 +64,15 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   if(Math.abs(f.roll)>(j?.205:.30))f.end='wing';
   else if(f.s<0) f.end='short';
   else if(Math.abs(f.x)>17) f.end='outside';
-  else if(f.touch.sink >= (j===2?4.5:j?4.8:4)) f.end='gear';
+  else if(f.touch.sink >= (j===2?3.85:j?4.8:4)) f.end='gear';
   else if(f.v>(j===2?74:j?83:43)) f.end='fast';
-  else {f.hard=f.touch.sink>=(j===2?2.9:j?3.15:2.65);f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
+  else {f.hard=f.touch.sink>=(j===2?2.3:j?3.15:2.65);f.butter=-f.vy*196.85<=150&&Math.abs(f.x)<=5&&!f.stall;f.ground=true;f.throttle=0;f.vy=0;f.stall=false}
  }
  if(f.ground){
   if(Math.abs(f.x)>17)f.end='excursion';
   else if(f.v===0){
    const {offset,sink}=f.touch;
-   f.score=Math.max(0,Math.round(100-(Math.max(0,f.s-(goal(j)))*(j?.04:.068)+offset*1.7+Math.max(0,sink-.6)*13)));
+   f.score=Math.max(0,Math.round(100-(Math.max(0,f.s-(goal(j)))*(j?.04:.068)+offset*1.7+Math.max(0,sink-.6)*(j===2?17:13))));
    f.end='ok';
   }
  }

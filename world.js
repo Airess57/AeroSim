@@ -120,6 +120,7 @@ function valley(scene,u,terrain,map){
  finish();
  const forest=map===2?[0xd36b23,0xb44116,0xf2aa28,0x865027,0x584321].map(C):ice?[0x648486,0x4a686e,0xc2d9da,0x698788,0x304a52].map(C):[0x274e35,0x315739,0x3e6031,0x314e35,0x496937].map(C);
  function tree(x,z,h){
+ if(abs(x)<70&&z<0&&z>-1200)return;
  if(city&&((x<0&&x>-225&&z<15&&z>-1210)||(map===5&&z>255&&abs(x)<440)))return;
  if(sand||(island&&(abs(x)>110||z>0||z< -1230))||((ice||map===2)&&x< -82)||(flat&&map!==2&&rnd()>(map===5?.67:.14)))return;
  let y=height(x,z)-.65;
@@ -290,10 +291,70 @@ function valley(scene,u,terrain,map){
  const z=-117-i*4;
  box(92,0,z,1.65,.9,3,colors[i]);box(92,.9,z,1.5,.56,1.8,dark)
  }
+ }
  box(-45,0,-45,.18,8,.18,paint);
  for(let i=0;i<6;i++)box(-45-i*.49,7.8-i*.16,-45,.52,.8-i*.07,.8-i*.07,i%2?paint:C(0xf45125));
- strip(185,-.03,-680,11,1870,edge);if(map!==5)strip(0,-.023,463,948,9,edge);
+ if(city){strip(185,-.03,-680,11,1870,edge);if(map!==5)strip(0,-.023,463,948,9,edge);
  for(let z=-1150;z<250;z+=18)strip(185,-.01,z,.3,9,paint);}
+ // Graded shoulders, drainage and mown safety strips stay clear of taxiway exits.
+ const verge=C(ice?0xd2e4ef:sand?0xcfa46a:map===2?0x8f903a:0x749345);
+ const gravel=C(ice?0xa1b3bf:sand?0xb99362:turf?0x819952:0x888578);
+ const stopRed=C(0xda3425),metal=C(0x74818b);
+ for(const s of [-1,1]){
+  const exits=city?(s<0?[8,313,593,883,1192]:[65,530,1115]):[];
+  for(let i=0;i<120;i++){
+   const z=-5-i*10;
+   if(exits.some(v=>abs(z+v)<13))continue;
+   strip(32*s,-.118,z,24,10,verge.clone().multiplyScalar(i%2?1:.88));
+   strip(21.2*s,-.066,z,2.4,10,gravel.clone().multiplyScalar(.91+.10*sin(i*12.31)));
+   if(!turf){
+    strip(22.65*s,-.084,z,.52,10,metal);
+    strip(22.65*s,-.058,z,.28,10,black);
+    if(i%3===0)for(let k=0;k<6;k++)strip(22.65*s,-.035,z+1-k*.25,.55,.108,metal)
+   }
+   // Low vegetation, with snow banks or scattered stones on dry maps.
+   for(let k=0;k<6;k++){
+    const x=s*(27+15*rnd()),d=z+4-rnd()*8,h=.1+rnd()*(ice?.62:sand?.45:.28);
+    const tint=ice?snow:sand?gravel:verge;
+    const w=h*(ice?2.8:sand?1.3:.55);
+    tri([x-w,-.12,d],[x+w,-.12,d],[x,h,d+.17],tint,.86+rnd()*.49);
+    tri([x,-.12,d-w],[x,-.12,d+w],[x+.08,h,d],tint,1.12)
+   }
+  }
+  for(let z=-30;z>-1200;z-=30){
+   if(exits.some(v=>abs(v+z)<10))continue;
+   strip(18.8*s,-.008,z,1.14,1.14,metal);
+   box(18.8*s,.03,z,.51,.18,.51,yellow);
+   if(turf||ice)box(20.4*s,0,z,.16,.78,.16,stopRed)
+  }
+  for(const d of exits){
+   const z=-d+(d<40?-13:13),x=33*s;
+   box(x,0,z,5.4,.26,1,metal);box(x,.26,z,5,1.34,.34,black);
+   box(x-1.47,.33,z+.18,1.91,1.19,.04,yellow);
+   box(x+1,.33,z+.18,2.88,1.19,.04,stopRed);
+   for(const dx of [-.32,.32])box(x-1.47+dx,.51,z+.22,.13,.82,.04,black);
+   for(const y of [.83,1.28])box(x-1.47,y,z+.22,.72,.12,.04,black);
+   for(const dx of [0,1])for(const [n,key] of [...'abcdefg'].entries())if(segments[dx?9:0].includes(key)){
+    const [a,b]=[[0,.42],[.28,.21],[.28,-.21],[0,-.42],[-.28,-.21],[-.28,.21],[0,0]][n];
+    box(x+.43+dx+a,.94+b,z+.23,a?.1:.63,a?.42:.1,.04,paint)
+   }
+  }
+ }
+ // Striped equipment hut, anemometer mast and perimeter fence.
+ for(const s of [-1,1]){
+  const x=s*39,z=s>0?-242:-752;
+  strip(x,-.024,z,13,11,taxi);
+  box(x,0,z,7,3.1,5,paint);box(x,3.1,z,7.5,.27,5.5,metal);
+  for(let i=0;i<6;i++)for(let k=0;k<3;k++)if((i+k)%2)box(x-2.9+i*1.16,k*1.02,z+2.51,1.16,1.02,.05,stopRed);
+  for(let i=0;i<6;i++)box(x+5,i*1.35,z,.23,1.35,.23,i%2?paint:stopRed);
+  box(x+5,8.1,z,1.95,.1,.14,metal);
+  for(const d of [-1,1])box(x+5+d*.92,8.14,z,.26,.27,.26,black);
+  if(!city)for(let i=0;i<100;i++){
+   const a=67*s,b=-12*i;
+   box(a,-.16,b,.13,1.95,.13,metal);
+   for(const y of [.52,1.62])box(a,y,b-6,.08,.07,12,metal)
+  }
+ }
  for(let i=0;i<4;i++)box(-28-i*4,0,-125,2,1.2,1.3,dark);
  finish();
 }
@@ -436,7 +497,15 @@ export function createWorld(canvas){
   camera.position.sub(aim).applyAxisAngle(V(0,1,0),f.sweep).add(aim);
   camera.lookAt(aim);camera.rotateX(.084);
  }
- if(f.inspect){
+ if(f.orbit){
+  const {az,el,zoom}=f.orbit;
+  const target=plane.position.clone();
+  const radius=Math.max(7.7*scale,distance*zoom);
+  const elevation=Math.max(el,Math.asin(clamp((.75-target.y)/radius,-1,1)));
+  camera.position.copy(target).add(V(Math.sin(az)*Math.cos(elevation),Math.sin(elevation),Math.cos(az)*Math.cos(elevation)).multiplyScalar(radius));
+  camera.lookAt(target);
+  camera.clearViewOffset()
+ }else if(f.inspect){
   const {az,el,zoom}=f.inspect;
   const dist=Math.max(38,66/camera.aspect,78*Math.sin(el)+12*Math.cos(el))*zoom*(g?.81:1);
   camera.position.set(x+dist*Math.sin(az)*Math.cos(el),(g?2.8:4.3)+dist*Math.sin(el),-s+dist*Math.cos(az)*Math.cos(el));

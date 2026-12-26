@@ -150,3 +150,16 @@ for(const side of [-1,1]){
  assert.equal(f.end,'outside')
 }
 console.log('Normal, hard, collapsed gear and both offset approaches passed');
+
+for(const jet of [false,true,2]){
+ for(const h of [5,60])for(const mouse of [false,true]){
+  const f={...initial(jet),h,vy:2,throttle:100,power:100};
+  for(let n=0;n<90;n++)step(f,new Set(mouse?[]:['KeyS']),1/90,{x:0,y:mouse?-1:0});
+  assert(f.vy< -1 && f.pitch<0 && f.power===100)
+ }
+}
+for(const [sink,result] of [[2,'normal'],[2.5,'hard'],[4,'gear']]){
+ const f={...initial(2),s:30,x:0,h:.001,vy:-sink};
+ step(f,new Set(),1/90);assert.equal(f.end||(f.hard?'hard':'normal'),result)
+}
+console.log('Full thrust descent and hard mode limits passed')

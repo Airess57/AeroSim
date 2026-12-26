@@ -22,7 +22,12 @@ export function lights(scene,plane,jet,gulf){
  }
  for(let i=0;i<4;i++){papi.push(sizes.length);add(-28-i*4,1.36,-125,0xff2409,1.6)}
  for(let s=12;s<1200;s+=20)add(0,.055,-s,s<900?0xfafaff:0xff3222,.7);
+ for(const side of [-1,1])add(side*39+5,8.49,side>0?-242:-752,0xff3724,.78,-1);
  const airfieldStart=sizes.length;
+ for(const side of [-1,1])for(const d of side<0?[8,313,593,883,1192]:[65,530,1115]){
+  for(let x=23;x<64;x+=8)add(side*x,.095,-d,0x21ed9b,.52);
+  add(side*33,1.75,-d+(d<40?-13:13),0xffc542,.53)
+ }
  for(let z=0;z<=1200;z+=24)for(const x of [-119,-103])add(x,.34,-z,0x467fff,.77);
  for(const z of [-8,-313,-593,-883,-1192])for(let x=-94;x<-20;x+=12)for(const s of [-1,1])add(x,.29,z+s*8,0x478aff,.74);
  for(let i=0;i<3;i++)add(30,3,-383.2-i*13,0x448aff,1.2,-1);

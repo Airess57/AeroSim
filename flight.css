@@ -258,3 +258,8 @@ nav .lang{gap:7px;width:auto;padding:0 13px;font-size:13px;color:#b5c4d6}
 #replayBar button:hover{background:#367bc5}
 #playing #progress{bottom:1vh}
 @media(max-width:560px){#playing #replayBar b{display:none}#replayBar button{font-size:12px;padding:12px 9px}}
+
+#playing{pointer-events:auto;touch-action:none;cursor:grab;user-select:none;-webkit-touch-callout:none}
+#playing:active{cursor:grabbing}
+#replayBar{cursor:default}
+#playing progress{pointer-events:none}

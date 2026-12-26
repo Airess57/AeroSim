@@ -176,6 +176,7 @@ function openPanel(name){
 function hidePanel(){dialog='';$('home').inert=$('flight').inert=false;$('layer').hidden=true}
 function closePanel(){if(mode==='paused')resume();else if(dialog==='error')home();else hidePanel()}
 function changeMode(next){
+ activeOrbit?.dispose();activeOrbit=null;
  $('flight').classList.remove('impact');cancelAnimationFrame(raf);clear();hidePanel();mode=next;
  $('inspection').hidden=mode!=='inspect';$('brief').hidden=mode!=='brief';$('home').hidden=mode!=='home';$('flight').hidden=mode==='home';$('outcome').hidden=mode!=='result';$('controls').hidden=mode!=='fly'&&mode!=='paused';$('playing').hidden=mode!=='replay';
  $('controls').classList.toggle('screening',mode==='replay');
@@ -355,12 +356,49 @@ function showResult(){
  }
  finish(begun)
 }
+// Each gesture belongs to one playback session.
+function replayOrbit(surface,initialAngle){
+ const contacts=new Map(),controller=new AbortController(),signal=controller.signal;
+ let camera=null;
+ const activate=()=>camera??={az:initialAngle(),el:.23,zoom:1};
+ function zoom(factor){
+  const o=activate();o.zoom=clamp(o.zoom*factor,.42,2.7)
+ }
+ function span(){
+  const [a,b]=contacts.values();
+  return Math.max(10,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))
+ }
+ function release(e){contacts.delete(e.pointerId)}
+ surface.addEventListener('pointerdown',e=>{
+  if(e.button!==0||e.target.closest('#replayBar')||contacts.size>=2)return;
+  e.preventDefault();contacts.set(e.pointerId,e);
+  surface.setPointerCapture(e.pointerId)
+ },{signal});
+ surface.addEventListener('pointermove',e=>{
+  const p=contacts.get(e.pointerId);if(!p)return;
+  if(e.pointerType==='mouse'&&!(e.buttons&1))return release(e);
+  const gap=contacts.size===2?span():0;
+  contacts.set(e.pointerId,e);
+  if(gap)return zoom(gap/span());
+  const o=activate();
+  o.az-=(e.clientX-p.clientX)*2*Math.PI/Math.min(820,surface.clientWidth);
+  o.el=clamp(o.el+(e.clientY-p.clientY)*.006,-1.36,1.54)
+ },{signal});
+ for(const type of ['pointerup','pointercancel','lostpointercapture'])surface.addEventListener(type,release,{signal});
+ surface.addEventListener('wheel',e=>{
+  e.preventDefault();zoom(Math.exp(clamp(e.deltaY*(e.deltaMode? .04:.0012),-.4,.4)))
+ },{signal,passive:false});
+ window.addEventListener('blur',()=>contacts.clear(),{signal});
+ return {get pose(){return camera},reset(){camera=null;contacts.clear()},dispose(){controller.abort();contacts.clear()}}
+}
+let activeOrbit;
 function replay(){
  changeMode('replay');startSound(jet,sound);let previous=performance.now(),time=0,i=0,speed=1,view=0;
+ activeOrbit=replayOrbit($('playing'),()=>[0,-1.28,2.58,0][view]);
  set('ratePlay','1×');q('#playing b').textContent=modelName();
  $('restartPlay').onclick=()=>{i=0;time=0;previous=performance.now();stop();startSound(jet,sound)};
  $('ratePlay').onclick=()=>{speed=speed===1?2:speed===2?.5:1;set('ratePlay',speed+'×')};
- $('viewPlay').onclick=()=>{view=(view+1)%4};
+ $('viewPlay').onclick=()=>{activeOrbit.reset();view=(view+1)%4};
  $('progress').max=f.t;
  function play(now){
   time+=Math.max(0,now-previous)*speed/1000;previous=now;
@@ -372,7 +410,8 @@ function replay(){
   if(view===2)frame.sweep=2.58;
   instruments(frame);
   $('warning').hidden=!frame.stall;if(frame.stall)set('warning','STALL');
-  tick(frame);draw(frame,view===3,dusk);$('progress').value=time;raf=requestAnimationFrame(play)
+  frame.orbit=activeOrbit.pose;
+  tick(frame);draw(frame,!frame.orbit&&view===3,dusk);$('progress').value=time;raf=requestAnimationFrame(play)
  }
  play(previous)
 }
