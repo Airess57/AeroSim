@@ -202,7 +202,7 @@ function openPanel(name){
 function hidePanel(){dialog='';$('home').inert=$('flight').inert=false;$('layer').hidden=true}
 function closePanel(){if(mode==='paused')resume();else if(dialog==='error')home();else hidePanel()}
 function changeMode(next){
- activeOrbit?.dispose();activeOrbit=null;
+ activeOrbit?.dispose();activeOrbit=null;$('freeLook').hidden=true;
  $('flight').classList.remove('impact');cancelAnimationFrame(raf);clear();hidePanel();mode=next;
  $('inspection').hidden=mode!=='inspect';$('brief').hidden=mode!=='brief';$('home').hidden=mode!=='home';$('flight').hidden=mode==='home';$('outcome').hidden=mode!=='result';$('controls').hidden=mode!=='fly'&&mode!=='paused';$('playing').hidden=mode!=='replay';
  $('controls').classList.toggle('screening',mode==='replay');
@@ -330,7 +330,14 @@ for(const [key,name] of Object.entries({bRank:'rank',bStats:'stats',bHow:'help',
 setInterval(()=>{if(mode==='brief')briefing();if(mode==='result')resetText()},15000);
 function resetText(){set('resetDay','#'+daily().data.number+' · '+t('Gündəlik sıralamanın yenilənməsinə ','Daily rankings reset in ')+clockText())}
 
-function resume(){volume(sound);changeMode('fly');hud();last=performance.now();raf=requestAnimationFrame(frame)}
+function attachFreeLook(){
+ if(!f.free||mode!=='fly')return;
+ const surface=$('freeLook');
+ surface.hidden=first;
+ activeOrbit?.dispose();
+ activeOrbit=first?null:replayOrbit(surface,()=>0,0,f.look);
+}
+function resume(){volume(sound);changeMode('fly');attachFreeLook();hud();last=performance.now();raf=requestAnimationFrame(frame)}
 function pause(){
  if(mode==='replay'){showResult();return}
  if(mode!=='fly')return;
@@ -407,11 +414,11 @@ function showResult(){
  }
  finish(begun)
 }
-// Each gesture belongs to one playback session.
-function replayOrbit(surface,initialAngle){
+// Keep pointer ownership local to the current replay or flight.
+function replayOrbit(surface,initialAngle,initialElevation=.23,pose=null){
  const contacts=new Map(),controller=new AbortController(),signal=controller.signal;
- let camera=null;
- const activate=()=>camera??={az:initialAngle(),el:.23,zoom:1};
+ let camera=pose;
+ const activate=()=>camera??={az:initialAngle(),el:initialElevation,zoom:1};
  function zoom(factor){
   const o=activate();o.zoom=clamp(o.zoom*factor,.42,2.7)
  }
@@ -536,7 +543,7 @@ function frame(now){
  const orbit=Number(keys.has('KeyE'))-Number(keys.has('KeyQ'));
  f.sweep=first?0:orbit?f.sweep+orbit*dt*1.22:Math.atan2(Math.sin(f.sweep),Math.cos(f.sweep))*Math.exp(-dt*4);elapsed-=dt}
  if(f.free){
-  tick(f);hud();draw(f,first,dusk);raf=requestAnimationFrame(frame);return
+  f.look=activeOrbit?.pose;tick(f);hud();draw(f,first,dusk);raf=requestAnimationFrame(frame);return
  }
  for(const code of tick(f)){
   if(typeof code==='number'){set('heightCue',code);heightUntil=f.t+(code===0?1:jet?1.05:1.85)}
@@ -665,7 +672,7 @@ function guide(){ils=!ils;store('ils',ils);if(dialog)settingsView();if(mode==='p
 bind('flightGuide',guide);
 function chooseCamera(value){
  cockpitPref=value;store('cockpit',value);
- if(mode==='paused'||mode==='fly'){first=value;cameraText();hud();redraw()}
+ if(mode==='paused'||mode==='fly'){first=value;if(f.free){f.look=null;attachFreeLook()}cameraText();hud();redraw()}
  if(dialog)settingsView()
 }
 bind('externalOpt',()=>chooseCamera(false));bind('cockpitOpt',()=>chooseCamera(true));

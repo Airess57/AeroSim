@@ -15,4 +15,8 @@ send('pointermove',2,100);assert.equal(orbit.pose.zoom,2);
 send('pointercancel',2,100);send('pointermove',1,100,100);assert(orbit.pose.el>.23);
 send('lostpointercapture',1,100);const az=orbit.pose.az;send('pointermove',1,190);assert.equal(orbit.pose.az,az);
 orbit.reset();orbit.dispose();send('pointerdown',1,200);send('pointermove',1,250);assert.equal(orbit.pose,null);
+const free=eval(src.slice(src.indexOf('function replayOrbit('),src.indexOf('let activeOrbit;'))+';replayOrbit(surface,()=>0,0)');
+send('pointerdown',3,0);send('pointermove',3,200);assert.equal(free.pose.el,0);assert.equal(free.pose.az,-Math.PI);
+send('pointerdown',4,300);send('pointermove',4,400);assert.equal(free.pose.zoom,.5);
+free.dispose();
 console.log('360 drag, wheel, pinch, finger release and replay cleanup passed');

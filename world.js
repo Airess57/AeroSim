@@ -685,7 +685,11 @@ export function createWorld(canvas){
    camera.quaternion.copy(f.orientation);
    camera.rotateX(-.061);
   }else chaseCamera(camera,plane.position,f,distance);
-  camera.position.y=Math.max(camera.position.y,terrain.heightAt(camera.position.x,camera.position.z)+1.4,-1);
+  const floor=Math.max(terrain.heightAt(camera.position.x,camera.position.z)+1.4,-1);
+  if(camera.position.y<floor){
+   camera.position.y=floor;
+   if(!first&&f.look)camera.lookAt(plane.position);
+  }
  }else if(finish<0&&!first&&f.sweep){
   const aim=V(x,h+1.25*scale,-s);
   camera.position.sub(aim).applyAxisAngle(V(0,1,0),f.sweep).add(aim);

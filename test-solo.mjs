@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {PerspectiveCamera,Vector3} from 'three';
+import {initial,step} from './flight.mjs';
 import {freeFlight,flyFree,chaseCamera} from './solo.mjs';
 const level=()=>0;
 const run=(f,k,n,x=0,y=0)=>{
@@ -31,4 +32,20 @@ const f=freeFlight({});run(f,'',65,1);assert(f.roll>1.6);
 f.x=8100;run(f,'',1);assert.equal(f.reset,'limit');
 const a=freeFlight({});run(a,'KeyS',260);run(a,'',1);assert(!a.reset);
 const b=freeFlight({});b.h=3;run(b,'KeyS',30);assert.equal(b.reset,'hit');
+const jet=freeFlight({});
+chaseCamera(cam,origin,jet,24);
+const start=cam.position.clone();
+jet.look={az:Math.PI/2,el:0,zoom:.5};
+chaseCamera(cam,origin,jet,24);
+assert(Math.abs(cam.position.z)<1e-6&&Math.abs(cam.position.length()-start.length()*.5)<1e-6);
+jet.look={az:2*Math.PI,el:0,zoom:1};
+chaseCamera(cam,origin,jet,24);
+assert(cam.position.distanceTo(start)<1e-6);
+for(const hz of [60,90,120]){
+ for(const key of ['KeyW','KeyS','KeyA']){
+  const landing=initial(3);
+  for(let i=0;i<hz;i++)step(landing,new Set([key]),1/hz,{x:0,y:0});
+  assert(key==='KeyW'?landing.pitch>.12:key==='KeyS'?landing.pitch<-.04:landing.roll<-.8);
+ }
+}
 console.log('Free flight rolls, loops, stick, limits and terrain passed');

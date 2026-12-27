@@ -24,7 +24,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
  const j=f.jet;
  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
  const side=clamp(stick.x+axis('KeyD','KeyA'),-1,1), up=clamp(stick.y+axis('KeyW','KeyS'),-1,1);
- const rate=j===3?3.66:j===2?2.25:j?1.95:2.9;
+ const rate=j===3?5.8:j===2?2.25:j?1.95:2.9;
  f.t+=dt;
  f.ail=damp(f.ail,f.ground?0:side,rate*2.7,dt);
  f.elev=damp(f.elev,f.ground?0:up,rate*2.1,dt);
@@ -42,7 +42,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   if(f.h<=0){f.bouncing=false;f.landedAt=f.t;f.h=f.vy=0;f.ground=true}
  }else if(!f.ground){
   // Command roll rate. Let angular momentum decay before changing direction.
-  const maxRate=j===3?.84:j===2?.48:j?.44:.51, limit=j?1.14:.92;
+  const maxRate=j===3?1.12:j===2?.48:j?.44:.51, limit=j?1.14:.92;
   const command=f.ail*(.72+.28*f.ail*f.ail);
   const level=clamp(-f.roll*(j?.88:1.14),-maxRate*.8,maxRate*.8);
   const restoring=(1-smooth(Math.abs(f.ail)/.32))*(1-.72*Math.abs(side));
@@ -51,7 +51,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   const reversing=smooth(-f.ail*f.roll/.18);
   const desired=command*(maxRate+(j?.065:.025)*reversing+pickup-(j?.08:.22)*smooth(Math.abs(f.roll)/.58))+level*restoring;
   const room=limit-Math.sign(desired)*f.roll;
-  f.rollRate=damp(f.rollRate,desired*smooth(room/(j?.19:.29)),j===3?5.2:j?3.35:4.15,dt);
+  f.rollRate=damp(f.rollRate,desired*smooth(room/(j?.19:.29)),j===3?7.6:j?3.35:4.15,dt);
   f.roll=clamp(f.roll+f.rollRate*dt,-limit,limit);
   // Lateral travel builds after the bank, including during a reversal.
   f.vx=damp(f.vx,Math.sin(f.roll)*(j?15:11)+cross,j?.87:1.13,dt);
@@ -69,13 +69,13 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   const overpull=.124*smooth((f.pull-(j?3.7:6.05))/1.08);
   // Signed elevator demand: opposite input drains the existing pitch momentum
   // continuously, without jumping from a held climb into full nose-down.
-  const responseRate=j===3?1.31:j===2?.79:j?.78:.86;
+  const responseRate=j===3?3.25:j===2?.79:j?.78:.86;
   // Short corrections stay gentle. Sustained forward pressure cancels
   // residual lift and progressively steepens the flight path.
   f.dive=clamp(f.dive+dt*(up<-.12?-up:-2.5),0,4);
-  const dive=push*smooth((f.dive-.8)/3.1);
+  const dive=push*smooth(j===3?(f.dive-.52)/2.65:(f.dive-.8)/3.1);
   const reversingPitch=up<0&&f.pitchDrive>0;
-  f.pitchDrive=damp(f.pitchDrive,up,reversingPitch?responseRate*(.74+.85*dive):responseRate,dt);
+  f.pitchDrive=damp(f.pitchDrive,up,reversingPitch&&j!==3?responseRate*(.74+.85*dive):responseRate,dt);
   f.pitchHold=damp(f.pitchHold,f.pitchDrive,responseRate+.65*dive,dt);
   const response=1.49*Math.tanh(Math.max(0,f.pitchHold)*4.05);
   const down=Math.tanh(Math.min(0,f.pitchHold)*1.7)-.55*Math.max(0,-f.elev)*Math.max(smooth((f.power-55)/45),flare*smooth(-f.pitchHold/.27));
@@ -83,15 +83,15 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   const nearLift=pulled+(1-pulled)*response*(j?2.95:1.72);
   const nose=(response*.65+.84*Math.max(0,f.pitchHold))*(1-flare)+flare*(pulled+(1-pulled)*response*.86)+down*.86;
   // Limit nose-down motion through a reversal, including a held S in the flare.
-  f.noseCommand=damp(f.noseCommand??0,nose,2.38,dt);
+  f.noseCommand=damp(f.noseCommand??0,nose,j===3?5:2.38,dt);
   const filtered=nose+(f.noseCommand-nose)*smooth((Math.max(nose,f.noseCommand)-.86)/.36)*(1-flare);
   const before=f.pitch;
   f.pitch=damp(f.pitch,overpull+(j?.025:0)+filtered*(j?.088:.119)-dive*(j?.29:.225)+climbPower*.037+flare*(j?.025:.042)*unload-Math.min(.09,sink*.017),rate,dt);
-  f.pitch=Math.max(f.pitch,before-((j?.095:.12)+dive*.16)*dt);
+  f.pitch=Math.max(f.pitch,before-((j===3?.245:j?.095:.12)+dive*.16)*dt);
   const lift=(1-flare)*response*(j?7.18:4.1)+flare*nearLift*(j?1.1:1.24)+down*(j?4.6:3.28);
   const bankSink=(j?11:3.5)*Math.max(0,.985-Math.cos(f.roll));
   const target=(j===3?-3.94+1.95*flare:j===2?-3.26+1.55*flare:j?-3.71+1.7*flare:-1.78)+climbPower*(j?5.8:3.05)*(1-(extra<0?.91:0)*flare)+lift-dive*(j?18:10)-sink-bankSink-Math.abs(f.roll)*.65;
-  f.vy=damp(f.vy,target,j?2.05:2.4,dt);
+  f.vy=damp(f.vy,target,j===3?3.35:j?2.05:2.4,dt);
   f.h+=f.vy*dt;
  }else{
   const brake=keys.has('Space')||(keys.has('ArrowDown')&&f.throttle<=1);

@@ -7,9 +7,10 @@ export function freeFlight(weather){
 }
 export function chaseCamera(camera,position,f,distance){
  // Rotate the camera boom around world up so rolling only rotates the aircraft.
- const elevation=clamp(f.pitch*Math.cos(f.sweep),-1.25,1.25);
- camera.rotation.set(elevation,f.chaseYaw+f.sweep,0,'YXZ');
- camera.position.set(0,5.1,distance*1.25).applyQuaternion(camera.quaternion).add(position);
+ const az=f.sweep+(f.look?.az??0);
+ const elevation=clamp(f.pitch*Math.cos(az)-(f.look?.el??0),-1.39,1.39);
+ camera.rotation.set(elevation,f.chaseYaw+az,0,'YXZ');
+ camera.position.set(0,5.1,distance*1.25).multiplyScalar(f.look?.zoom??1).applyQuaternion(camera.quaternion).add(position);
  camera.rotateX(-.068);
 }
 export function flyFree(f,keys,dt,stick,terrain){
