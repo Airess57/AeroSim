@@ -142,10 +142,11 @@ export function falcon(){
   for(let [s,p] of ailerons)p.rotation.x=.19-s*f.ail*.24;
   for(let [s,p] of brakes)p.rotation.x=-s*.76*f.spoiler;
   for(let [s,p] of legs){
-   p.visible=!f.skid||f.t-f.touch.t<(s?.12:.38)||!!f.brokenSide&&s!==f.brokenSide;
+   p.visible=f.free?f.gear>.05:!f.skid||f.t-f.touch.t<(s?.12:.38)||!!f.brokenSide&&s!==f.brokenSide;
+   p.scale.y=f.free?f.gear:1;
    p.position.y=f.compression||0;p.rotation.x=s?0:Math.min(0,f.pitch)*.4
   }
-  burner.opacity=f.ground||f.end?0:Math.max(0,f.power-45)/65
+  burner.opacity=f.end?0:Math.min(1,f.power/65)*Math.min(1,f.v/65)
  };
  return root
 }

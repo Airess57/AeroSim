@@ -58,11 +58,11 @@ export function sky(scene,u){
   if(y>.008){
    float trans=1.;vec3 sum=vec3(0.);
    float dz=1./samples;
-   vec3 origin=(cameraPosition+vec3((6.+windSpeed)*seconds,0.,1.4*seconds))*.00023;
+   vec3 origin=(vec3(cameraPosition.x,min(1100.,cameraPosition.y),cameraPosition.z)+vec3((6.+windSpeed)*seconds,0.,1.4*seconds))*.00023;
    for(int i=0;i<12;i++){
     if(float(i)>=samples||trans<.035)break;
     float h=(float(i)+.5)*dz;
-    vec3 p=origin+d*((460.+340.*h-cameraPosition.y)/max(.04,y))*.00023;
+    vec3 p=origin+d*((1450.+740.*h-min(1100.,cameraPosition.y))/max(.04,y))*.00023;
     p.y+=.215*h;
     float v=field(p)-.48+.096*overcast-.39*(h-.49)*(h-.49);
     if(v<.0)continue;

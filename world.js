@@ -39,8 +39,8 @@ function valley(scene,u,terrain,map,obstacle){
  if(baseField){
   // The bay floods the basin below the embankment, leaving a flat runway shelf.
   const coast=79+16*sin(x*.012)+13*sin(x*.031)-116*Math.exp(-(((x+414)/135)**2));
-  const shore=Math.max(abs(x+100)-650+56*sin(.01*z),coast-z);
-  const ridge=Math.max(0,abs(x)-360+sin(z*.007)*68,(-z-1390)*.17);
+  const shore=Math.max(abs(x+100)-650-1.27*Math.max(0,z-1200)+56*sin(.01*z),coast-z);
+  const ridge=Math.min(3100,Math.max(0,abs(x)-360+sin(z*.007)*68,(-z-1390)*.36));
   const relief=.206+.052*sin(.003*x+.003*z)+.037*cos(.006*z-.004*x)+.009*sin(.018*x+.016*z)+.002*cos(.042*z-.04*x);
   return Math.max(-22,Math.min(0,shore*.28))+Math.max(0,Math.min(1,shore/110))*ridge*relief*Math.min(1,Math.max(0,(abs(x)-762)/140+(z<0?-z/90:0)+(x>0?1:0)));
  }
@@ -66,8 +66,13 @@ function valley(scene,u,terrain,map,obstacle){
  tri(a,b,d,col,shade);tri(a,d,e,e[1]>530?snow:col,shade*.88);
  }}
  const step=baseField?30:60;
+ const expand=(v,edge)=>Math.sign(v)*(Math.abs(v)+Math.max(0,Math.abs(v)-edge)*9);
+ terrain.heightAt=height;
  for(let x=-3000;x<3000;x+=step)for(let z=-5100;z<(baseField?2130:1260);z+=step){
- let pt=(a,b)=>[a,island?-5:height(a,b)-.45,b];
+ let pt=(a,b)=>{
+  if(baseField){a=expand(a,1750);b=expand(b,b>0?1250:3950)}
+  return [a,island?-5:height(a,b)-.45,b]
+ };
  let a=pt(x,z),b=pt(x+step,z),d=pt(x+step,z+step),e=pt(x,z+step);
  const col=baseField?(a[1]<-1?C(0xa5805c):a[1]>155?C(0x746d67):a[1]>32?C(0x46543a):C(0x7e8654)):island?C(0x198ea1):sand?grass:ice?snow:a[1]>680+rnd()*180?snow:a[1]>430?rock:a[1]>50?fir:grass;
  let s=clamp(.77+.34*(b[1]-a[1])/60-.3*(e[1]-a[1])/60+rnd()*.19,.3,1.3);
@@ -441,7 +446,21 @@ export function createWorld(canvas){
  vertexShader:'varying float v; void main(){v=uv.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
  fragmentShader:'uniform float strength;varying float v; void main(){gl_FragColor=vec4(.86,.94,1.,.044*v*v*strength);}' }));
  scene.add(shaft);
- const terrain=[];let currentMap=0;
+ const terrain=[],cells=new Map();let currentMap=0;
+ function register(x,y,z,w,h,l){
+  if(h<1.2)return;
+  for(let i=Math.floor((x-w/2-5)/64);i<=Math.floor((x+w/2+5)/64);i++)
+   for(let j=Math.floor((z-l/2-5)/64);j<=Math.floor((z+l/2+5)/64);j++){
+    const id=i*1024+j;if(!cells.has(id))cells.set(id,[]);
+    cells.get(id).push({x,z,w:w/2+2,l:l/2+2,h:y+h})
+   }
+ }
+ draw.surface=(x,z)=>{
+  let y=Math.max(-3,terrain.heightAt(x,z));
+  for(const o of cells.get(Math.floor(x/64)*1024+Math.floor(z/64))||[])
+   if(Math.abs(x-o.x)<o.w&&Math.abs(z-o.z)<o.l)y=Math.max(y,o.h);
+  return y
+ };
  const drops=new T.BufferGeometry(),coords=new Float32Array(900*6);
  const noise=Float32Array.from(coords,Math.random);
  drops.setAttribute('position',new T.BufferAttribute(coords,3));
@@ -579,7 +598,7 @@ export function createWorld(canvas){
  fighter.visible=!first&&j===3;cessna.visible=!first&&!j;jet.visible=!first&&j===true;gulf.visible=!first&&g;
  if(currentMap!==(f.map||4)){
  for(const tile of terrain){scene.remove(tile);tile.geometry.dispose();tile.material.dispose()}
- terrain.length=0;currentMap=f.map||4;valley(scene,u,terrain,currentMap)
+ terrain.length=0;cells.clear();currentMap=f.map||4;valley(scene,u,terrain,currentMap,currentMap===8?register:undefined)
  }
  u.paved.value=currentMap===1?0:1;
  u.stretch.value=(j===true?2:1)*(currentMap===2?.75:1);
@@ -594,9 +613,9 @@ export function createWorld(canvas){
  const compression=broken?(j===3?.56:g?.98:j?.92:.64)*collapse:f.ground&&f.touch?(j?.135:.047)*(1-Math.exp(-10*age))+
   Math.min(j?.31:.085,f.touch.sink*(j?.23:.078))*Math.exp(-4.5*age)*Math.sin(11*age):0;
  plane.position.set(x,h+(j===3?1.63:g?2.52:j?4.1:1.25)-compression+(f.ground?(j===3?.98:g?1.74:j?1.98:.38)*Math.sin(pitch):0),-s);
- plane.rotation.set(pitch,-Math.atan2(vx,Math.max(f.v,20))*.72,-roll,'YXZ');
+ if(f.free)plane.quaternion.copy(f.orientation);else plane.rotation.set(pitch,-Math.atan2(vx,Math.max(f.v,20))*.72,-roll,'YXZ');
  plane.userData.move({...f,compression,collapse});
- shadow.visible=!j;jetShade.visible=!!j&&!(currentMap===8&&s< -78);jetShade.scale.setScalar(j===3?.5:1);jetShade.material.map=j===3?falconMask:g?gulfMask:busMask;
+ shadow.visible=!j;jetShade.visible=!!j&&!f.free&&!(currentMap===8&&s< -78);jetShade.scale.setScalar(j===3?.5:1);jetShade.material.map=j===3?falconMask:g?gulfMask:busMask;
  jetShade.position.set(x-(h+3.4)*.55,.041,-s-(h+3.4)*.32);
  jetShade.rotation.order='YXZ';jetShade.rotation.y=plane.rotation.y;
  jetShade.material.opacity=(dusk===2?.35:.78)*Math.exp(-h*.052);
@@ -609,6 +628,8 @@ export function createWorld(canvas){
  u.baseMap.value=Number(currentMap===8);
  water.visible=currentMap===8||currentMap===3;
  water.position.y=currentMap===8?-3:-1.7;
+ water.scale.set(f.free?8:1,1,f.free?6:1);
+ if(f.free)scene.fog.density=.000175;
  u.solar.value.set(night?-.16:dusk===.52?-.21:dusk?.24:.29,night?.15:dusk===.52?.066:dusk?.094:.182,-1).normalize();
  sun.position.copy(u.solar.value).multiplyScalar(12);
  scene.environmentIntensity=night?.14:dusk?.6:1.04;
@@ -657,7 +678,15 @@ export function createWorld(canvas){
  camera.position.set(x-vx*.25,h+1.25*scale+distance*.236,-s+distance);
  camera.rotation.set(-.128+pitch*.48,-vx*.009,-roll*.21,'YXZ');
  }
- if(finish<0&&!first&&f.sweep){
+ if(f.free){
+  const q=f.orientation;
+  const offset=first?V(0,.95,-3.95):V(0,5.1,distance*1.25).applyAxisAngle(V(0,1,0),f.sweep);
+  camera.position.copy(plane.position).add(offset.applyQuaternion(q));
+  camera.quaternion.copy(q);
+  if(!first){camera.rotateY(f.sweep);camera.rotateX(-.068)}
+  else camera.rotateX(-.061);
+  camera.position.y=Math.max(camera.position.y,terrain.heightAt(camera.position.x,camera.position.z)+1.4,-1);
+ }else if(finish<0&&!first&&f.sweep){
   const aim=V(x,h+1.25*scale,-s);
   camera.position.sub(aim).applyAxisAngle(V(0,1,0),f.sweep).add(aim);
   camera.lookAt(aim);camera.rotateX(.084);

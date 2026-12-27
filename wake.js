@@ -49,7 +49,17 @@ export function vortices(scene){
 }
 
 export function exhaust(root){
- const geo=new T.CylinderGeometry(.46,.05,1,48,1,true);
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+ const context=canvas.getContext('2d'),gradient=context.createRadialGradient(64,64,0,64,64,64);
+ for(const [radius,alpha] of [[0,1],[.22,.86],[.42,.41],[.72,.09],[1,0]])gradient.addColorStop(radius,'rgba(255,255,255,'+alpha+')');
+ context.fillStyle=gradient;context.fillRect(0,0,128,128);
+ const texture=new T.CanvasTexture(canvas);
+ function glow(color,z){
+  const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,color,transparent:true,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}));
+  sprite.position.z=z;root.add(sprite);return sprite
+ }
+ const halo=glow(0xff730e,7.57),core=glow(0xffec92,7.55);
+ const geo=new T.CylinderGeometry(.463,.055,1,48,1,true);
  geo.translate(0,-.5,0);geo.rotateX(-Math.PI/2);
  const fire=new T.Mesh(geo,new T.ShaderMaterial({side:T.DoubleSide,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
  uniforms:{heat:{value:0},seconds:{value:0}},
@@ -57,25 +67,27 @@ export function exhaust(root){
  void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
  fragmentShader:`uniform float heat,seconds;varying vec2 st;
  void main(){
-  float x=1.-st.y;
-  float cell=pow(abs(cos(13.5*x+.2*sin(seconds*24.))),7.);
-  float flicker=.86+.14*cos(55.*x-39.*seconds+sin(31.416*st.x));
-  vec3 c=mix(vec3(.18,.39,1.),vec3(1.,.37,.104),smoothstep(.05,.49,x));
-  gl_FragColor=vec4(c+cell*vec3(1.,.78,.66),heat*(1.-x)*(.23+.29*cell)*flicker);
+  float x=1.-st.y,cell=pow(abs(cos(16.*x+.14*sin(seconds*21.))),7.);
+  vec3 c=mix(vec3(1.,.57,.13),vec3(.52,.18,1.),smoothstep(.04,.36,x));
+  c=mix(c,vec3(.13,.34,1.),smoothstep(.38,.96,x));
+  float noise=.88+.12*cos(54.*x-34.*seconds+sin(31.416*st.x));
+  gl_FragColor=vec4(c+cell*vec3(.4,.36,.5),heat*(1.-x)*(.39+.19*cell)*noise);
  }`}));
  fire.position.z=7.39;root.add(fire);
- const cores=[];
- for(let i=0;i<4;i++){
-  let core=new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:i?0xffac69:0xbed7ff,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-  cores.push(core);root.add(core)
- }
+ const rings=Array.from({length:16},(_,i)=>glow(i<3?0xff9f44:i<8?0xc881ff:0x665bff,7.5));
  return f=>{
-  const heat=f.end||f.ground?0:clamp((f.power-75)/23,0,1);
-  const len=heat*(3.65+.13*Math.sin(f.t*47));
-  fire.visible=heat>0;fire.scale.z=len;fire.material.uniforms.heat.value=heat;fire.material.uniforms.seconds.value=f.t;
-  cores.forEach((core,i)=>{
-   core.visible=heat>0;core.material.opacity=heat*(.51-.105*i);
-   core.position.z=7.44+len*(.09+i*.218);core.scale.set(.32-i*.05,.32-i*.05,.12*len)
+  const fade=clamp(f.v/70,0,1)*(f.free?1:.18+.82*clamp(f.h/30,0,1));
+  const heat=f.end||f.reset||f.skid?0:fade*Math.pow(clamp(f.power/93,0,1),1.15);
+  const len=heat*(10.8+.23*Math.sin(f.t*47));
+  fire.visible=heat>.015;fire.scale.z=len;fire.material.uniforms.heat.value=heat;fire.material.uniforms.seconds.value=f.t;
+  halo.scale.setScalar(2.2+heat*2.6);core.scale.setScalar(1.5+heat*.66);
+  halo.material.opacity=heat*.98;core.material.opacity=Math.min(1,heat*2.6);
+  rings.forEach((p,i)=>{
+   const a=(i+1)/17;
+   p.position.z=7.49+a*len;
+   p.position.x=.067*a*Math.sin(f.t*14-9*a);
+   p.scale.setScalar((1.5+.43*Math.cos(a*29))*(1.-a*.57));
+   p.material.opacity=heat*(1-a)*.34;p.visible=heat>.04
   })
  }
 }

@@ -313,3 +313,8 @@ nav .lang{gap:7px;width:auto;padding:0 13px;font-size:13px;color:#b5c4d6}
 }
 
 #soundCredit:not([hidden]){display:block;color:#9badc4;font-size:11px;line-height:1.4;text-align:center;margin-top:12px}
+
+#sheet #freeFlight{width:100%;margin-bottom:.82em;color:#b6fff6;background:#103f48;border-color:#50dcc794}
+#sheet #freeFlight:hover{background:#185867}
+#controls.free #advisory{bottom:auto;top:calc(3vh + 58px);white-space:nowrap;background:#091629b8;color:#b6fff6}
+@media(max-width:560px){#controls.free #advisory{top:78px;white-space:normal;width:max-content;max-width:86vw}}

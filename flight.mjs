@@ -24,7 +24,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
  const j=f.jet;
  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b));
  const side=clamp(stick.x+axis('KeyD','KeyA'),-1,1), up=clamp(stick.y+axis('KeyW','KeyS'),-1,1);
- const rate=j===3?2.52:j===2?2.25:j?1.95:2.9;
+ const rate=j===3?3.66:j===2?2.25:j?1.95:2.9;
  f.t+=dt;
  f.ail=damp(f.ail,f.ground?0:side,rate*2.7,dt);
  f.elev=damp(f.elev,f.ground?0:up,rate*2.1,dt);
@@ -42,7 +42,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   if(f.h<=0){f.bouncing=false;f.landedAt=f.t;f.h=f.vy=0;f.ground=true}
  }else if(!f.ground){
   // Command roll rate. Let angular momentum decay before changing direction.
-  const maxRate=j===3?.61:j===2?.48:j?.44:.51, limit=j?1.14:.92;
+  const maxRate=j===3?.84:j===2?.48:j?.44:.51, limit=j?1.14:.92;
   const command=f.ail*(.72+.28*f.ail*f.ail);
   const level=clamp(-f.roll*(j?.88:1.14),-maxRate*.8,maxRate*.8);
   const restoring=(1-smooth(Math.abs(f.ail)/.32))*(1-.72*Math.abs(side));
@@ -51,7 +51,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   const reversing=smooth(-f.ail*f.roll/.18);
   const desired=command*(maxRate+(j?.065:.025)*reversing+pickup-(j?.08:.22)*smooth(Math.abs(f.roll)/.58))+level*restoring;
   const room=limit-Math.sign(desired)*f.roll;
-  f.rollRate=damp(f.rollRate,desired*smooth(room/(j?.19:.29)),j?3.35:4.15,dt);
+  f.rollRate=damp(f.rollRate,desired*smooth(room/(j?.19:.29)),j===3?5.2:j?3.35:4.15,dt);
   f.roll=clamp(f.roll+f.rollRate*dt,-limit,limit);
   // Lateral travel builds after the bank, including during a reversal.
   f.vx=damp(f.vx,Math.sin(f.roll)*(j?15:11)+cross,j?.87:1.13,dt);
@@ -69,7 +69,7 @@ export function step(f,keys,dt,stick={x:0,y:0}){
   const overpull=.124*smooth((f.pull-(j?3.7:6.05))/1.08);
   // Signed elevator demand: opposite input drains the existing pitch momentum
   // continuously, without jumping from a held climb into full nose-down.
-  const responseRate=j===3?.9:j===2?.79:j?.78:.86;
+  const responseRate=j===3?1.31:j===2?.79:j?.78:.86;
   // Short corrections stay gentle. Sustained forward pressure cancels
   // residual lift and progressively steepens the flight path.
   f.dive=clamp(f.dive+dt*(up<-.12?-up:-2.5),0,4);

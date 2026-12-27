@@ -36,7 +36,7 @@ export function startSound(jet,on){
 export function impactSound(jet){if(ctx&&buffers.impact)play(jet?'jetImpact':'impact',1,.91)}
 export function silence(){if(alarm)alarm.gain.value=0;if(master)master.gain.setTargetAtTime(0,ctx.currentTime,.012)}
 export function tick(f){
- const events=nextCue(f);
+ const events=f.free?[]:nextCue(f);
  if(!playing)return events;
  const now=ctx.currentTime,rpm=Math.max(f.power/100,f.reverse*.89);
  engine.src.playbackRate.setTargetAtTime(f.jet===3?.91+rpm*.74:.73+rpm*.64,now,.19);

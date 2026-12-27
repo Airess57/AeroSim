@@ -43,7 +43,7 @@ export function cockpit(j){
  }
  function refresh(f){
   const speed=Math.round(f.v*1.944),alt=Math.round(f.h*3.281),vs=Math.round(f.vy*196.85),power=Math.round(f.power);
-  const track=Math.round(90+Math.atan2(f.vx,Math.max(1,f.v))*57.3);
+  const track=Math.round(f.heading??(90+Math.atan2(f.vx,Math.max(1,f.v))*57.3));
   const white='#eef6ff',green='#72ffb1',blue='#70ddff';
   screens.forEach(([c,map],i)=>{
    const w=c.canvas.width,h=c.canvas.height;

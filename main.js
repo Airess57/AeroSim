@@ -1,5 +1,6 @@
 import {startSound,impactSound,silence,volume,tick,stop} from './audio.js';
 import {initial,step,clamp,goal} from './flight.mjs';
+import {freeFlight,flyFree} from './solo.mjs';
 import {createWorld} from './world.js';
 const $=id=>document.getElementById(id), q=s=>document.querySelector(s);
 const set=(id,value)=>$(id).textContent=value;
@@ -236,13 +237,16 @@ function briefing(){
  set('day',t('Vaxt · ','Time · ')+weather());
  set('tries',weather()+t(['',' · Yağış',' · Qar'],['',' · Rain',' · Snow'])[setup.precip]+'   ·   '+t('Bu gün '+data.tries+' cəhd',data.tries+(data.tries===1?' attempt today':' attempts today')));
  set('bWind',setup.wind+' KT');q('#windRose svg').style.opacity=windy?1:.2;q('#windRose svg').style.transform='rotate('+(-approachSide*77)+'deg)';
- set('takeControl',t('UÇ','FLY'));set('bRank',upper(rank()));set('bStats',t('STATİSTİKA','STATISTICS'));
+ const practice=jet===3&&setup.map===8;
+ $('freeFlight').hidden=!practice;
+ set('freeFlight',t('Sərbəst uçuş  ·  Akrobatika','Free Flight  ·  Aerobatics'));
+ set('takeControl',practice?t('ENİŞ','LANDING'):t('UÇ','FLY'));set('bRank',upper(rank()));set('bStats',t('STATİSTİKA','STATISTICS'));
  set('bHow',t('NECƏ OYNAMALI','HOW TO PLAY'));set('bSettings',t('AYARLAR','SETTINGS'));
  $('mission').prepend(approachSide>0?t('Sağdan başlayırsan. Sola dön. ','Starting on the right. Turn left. '):t('Soldan başlayırsan. Sağa dön. ','Starting on the left. Turn right. '));
  const captions=t(['BURUN','YATIŞ','QAZ','KAMERA','ILS','DÖNDƏR','TƏKRAR'],['PITCH','BANK','POWER','CAMERA','ILS','ORBIT','RETRY']);
  $('quick').innerHTML=['WS','AD','↑↓','C','I','QE','R'].map((v,i)=>'<div>'+[...v].map(k=>'<kbd>'+k+'</kbd>').join('')+'<small>'+captions[i]+'</small></div>').join('');
 }
-function retryFlight(){setup=picker.resolve();windy=setup.wind>0;dusk=setup.clock;start()}
+function retryFlight(){if(f?.free){practiceFlight();return}setup=picker.resolve();windy=setup.wind>0;dusk=setup.clock;start()}
 function conditions(){return {map:setup.map,precip:setup.precip,windKt:setup.wind,windy,wind:setup.wind}}
 let approachSide=1,entry=0;
 function start(){
@@ -299,6 +303,12 @@ bind('showJet',()=>{
  }
  render(prev)
 });
+function practiceFlight(){
+ if(jet!==3||setup.map!==8)return;
+ f=freeFlight(conditions());first=cockpitPref;record=[];log=[];pending=null;changedWeather=false;
+ $('heightCue').hidden=$('warning').hidden=true;startSound(3,sound);cameraText();resume()
+}
+bind('freeFlight',practiceFlight);
 function launch(){
  log=[];
  const typed=pilot.value.trim();
@@ -465,7 +475,11 @@ function instruments(state){
  set('sink',metric?vy.toFixed(1):Math.round(vy*196.85))
 }
 function hud(){
- const note=f.skid?'':f.bouncing?t('Sıçrayış','Bounce'):f.flat?t('Təkər partladı','Tyre burst'):f.wet>.35?t('Su üzərində sürüşmə','Aquaplaning'):'';
+ $('controls').classList.toggle('free',!!f.free);
+ const bearing=f.free?Math.abs(f.homeAngle)<8?'↑':f.homeAngle>0?'↱':'↰':'';
+ const note=f.free?(f.reset?({hit:t('Toqquşma','Impact'),limit:t('Sərhəd','Boundary'),landed:t('Uğurlu eniş','Landed')})[f.reset]:
+ f.t<5?t('Sərbəst uçuş  ·  A/D fırlanma  ·  W/S dövrə','Free Flight  ·  A/D roll  ·  W/S loop'):
+ (Math.hypot(f.x,f.s)>6900||f.h>3100?t('Geri dön  ·  ','Turn back  ·  '):'')+t('Baza ','Base ')+bearing+'  '+(f.range/1000).toFixed(1)+' km   ·   '+Math.round(f.heading)+'°'):f.skid?'':f.bouncing?t('Sıçrayış','Bounce'):f.flat?t('Təkər partladı','Tyre burst'):f.wet>.35?t('Su üzərində sürüşmə','Aquaplaning'):'';
  $('advisory').hidden=!note;set('advisory',note);
  const badge=$('runwayDistance');
  badge.hidden=!f.ground;
@@ -479,7 +493,7 @@ function hud(){
   set('distanceMeters',meters+' m');
  }
  const {x,v,h,vy,ground,throttle}=f,kt=Math.round(v*1.94384);
- $('ils').hidden=!ils||ground;
+ $('ils').hidden=!!f.free||!ils||ground;
  if(ils){
   $('loc').style.left=clamp(50-x*2.3,0,98)+'%';
   $('glide').style.top=clamp(50+(h-Math.max(0,(jet?185:115)-f.s)*.052)*3.2,0,96)+'%';
@@ -491,9 +505,9 @@ function hud(){
  $('brake').classList.toggle('active',braking||keys.has('Space')||(keys.has('ArrowDown')&&throttle<=1));
  if(first){
   $('bank').style.setProperty('--bank',(-f.roll*57)+'deg');$('bank').style.setProperty('--pitch',(50-f.pitch*190)+'%');
-  set('bank','━‧━');set('course','HDG\n'+String(Math.round(90+f.vx*1.2)).padStart(3,'0')+'°');set('engine',t('QAZ','PWR')+'\n'+Math.round(throttle)+'%')
+  set('bank','━‧━');set('course','HDG\n'+String(Math.round(f.heading??(90+f.vx*1.2))).padStart(3,'0')+'°');set('engine',t('QAZ','PWR')+'\n'+Math.round(throttle)+'%')
  }
- $('hint').hidden=!hints;if(!hints)return;
+ $('hint').hidden=f.free||!hints;if(!hints||f.free)return;
  let text=t('Mərkəz xəttini izlə  ·  66 kt','Follow the centerline  ·  66 kt');
  if(ground&&f.pitch>.145&&!f.skid)text=t('Burnu endir  ·  S','Lower the nose  ·  S');else if(ground)text=t('Əyləci basılı saxla  ·  ↓ / Space','Hold the brake  ·  ↓ / Space');
  else if(kt<(jet===3?123:jet===2?102:jet?115:53))text=t('↑ ilə qazı artır','Increase throttle  ·  ↑');
@@ -509,11 +523,21 @@ function frame(now){
  if(mode!=='fly')return;
  let elapsed=clamp((now-last)/1000,0,.15);last=now;
  const input=braking?new Set([...keys,'Space']):keys;
- while(elapsed>0&&!f.end){let dt=Math.min(elapsed,1/90);if(live)log.push([dt,['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','Space'].reduce((b,k,i)=>b|(Number(input.has(k))<<i),0),stick.x,stick.y,f.throttle]);
- if(live&&changedWeather){log.at(-1).push(f.windKt,f.precip);changedWeather=false}
- step(f,input,dt,stick);
+ while(elapsed>0&&!f.end){let dt=Math.min(elapsed,1/90);if(!f.free&&live)log.push([dt,['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','Space'].reduce((b,k,i)=>b|(Number(input.has(k))<<i),0),stick.x,stick.y,f.throttle]);
+ if(!f.free&&live&&changedWeather){log.at(-1).push(f.windKt,f.precip);changedWeather=false}
+ if(f.free){
+   if(f.reset){
+    f.wait=(f.wait||0)+dt;
+    if(f.wait>1.35){practiceFlight();return}
+    break
+   }
+   flyFree(f,input,dt,stick,draw.surface)
+  }else step(f,input,dt,stick);
  const orbit=Number(keys.has('KeyE'))-Number(keys.has('KeyQ'));
  f.sweep=first?0:orbit?f.sweep+orbit*dt*1.22:Math.atan2(Math.sin(f.sweep),Math.cos(f.sweep))*Math.exp(-dt*4);elapsed-=dt}
+ if(f.free){
+  tick(f);hud();draw(f,first,dusk);raf=requestAnimationFrame(frame);return
+ }
  for(const code of tick(f)){
   if(typeof code==='number'){set('heightCue',code);heightUntil=f.t+(code===0?1:jet?1.05:1.85)}
   else {set('warning',code.toUpperCase());alertUntil=f.t+1.4}
