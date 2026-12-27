@@ -1,4 +1,5 @@
 import {sky,sea,environment} from './weather.js';
+import {chaseCamera} from './solo.mjs';
 import {vortices} from './wake.js';
 import {cockpit} from './cockpit.js';
 import {fracture} from './fracture.js';
@@ -679,12 +680,11 @@ export function createWorld(canvas){
  camera.rotation.set(-.128+pitch*.48,-vx*.009,-roll*.21,'YXZ');
  }
  if(f.free){
-  const q=f.orientation;
-  const offset=first?V(0,.95,-3.95):V(0,5.1,distance*1.25).applyAxisAngle(V(0,1,0),f.sweep);
-  camera.position.copy(plane.position).add(offset.applyQuaternion(q));
-  camera.quaternion.copy(q);
-  if(!first){camera.rotateY(f.sweep);camera.rotateX(-.068)}
-  else camera.rotateX(-.061);
+  if(first){
+   camera.position.copy(plane.position).add(V(0,.95,-3.95).applyQuaternion(f.orientation));
+   camera.quaternion.copy(f.orientation);
+   camera.rotateX(-.061);
+  }else chaseCamera(camera,plane.position,f,distance);
   camera.position.y=Math.max(camera.position.y,terrain.heightAt(camera.position.x,camera.position.z)+1.4,-1);
  }else if(finish<0&&!first&&f.sweep){
   const aim=V(x,h+1.25*scale,-s);

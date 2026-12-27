@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {freeFlight,flyFree} from './solo.mjs';
+import {PerspectiveCamera,Vector3} from 'three';
+import {freeFlight,flyFree,chaseCamera} from './solo.mjs';
 const level=()=>0;
 const run=(f,k,n,x=0,y=0)=>{
  for(let i=0;i<n;i++)flyFree(f,new Set([k]),1/90,{x,y},level);
@@ -12,6 +13,19 @@ for(let key of ['KeyA','KeyD','KeyW','KeyS']){
  assert(Math.abs(f.roll)>2.65);
  run(f,key,half);run(f,'',70);
  assert(!f.reset&&Math.abs(f.roll)<.15&&Math.abs(f.pitch)<.15)
+}
+const cam=new PerspectiveCamera(),origin=new Vector3();
+for(const key of ['KeyA','KeyD','KeyW','KeyS']){
+ const jet=freeFlight({});
+ for(let i=0;i<550;i++){
+  run(jet,key,1);
+  chaseCamera(cam,origin,jet,24);
+  assert(Math.abs(new Vector3(1,0,0).applyQuaternion(cam.quaternion).y)<1e-8);
+  if(i===86 && ['KeyA','KeyD'].includes(key)){
+   assert(Math.abs(cam.position.y-5.1)<1e-6);
+   assert(new Vector3(0,1,0).applyQuaternion(jet.orientation).y<-.9);
+  }
+ }
 }
 const f=freeFlight({});run(f,'',65,1);assert(f.roll>1.6);
 f.x=8100;run(f,'',1);assert.equal(f.reset,'limit');

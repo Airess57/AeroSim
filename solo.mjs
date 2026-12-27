@@ -3,7 +3,14 @@ import {initial,clamp} from './flight.mjs';
 const turn=new Quaternion(),angles=new Euler(),forward=new Vector3(),up=new Vector3();
 export function freeFlight(weather){
  return {...initial(3),...weather,free:true,map:8,h:640,x:0,s:-3100,v:174,vy:0,throttle:86,power:86,
-  orientation:new Quaternion(),heading:90,sweep:0,gear:0};
+  orientation:new Quaternion(),heading:90,chaseYaw:0,sweep:0,gear:0};
+}
+export function chaseCamera(camera,position,f,distance){
+ // Rotate the camera boom around world up so rolling only rotates the aircraft.
+ const elevation=clamp(f.pitch*Math.cos(f.sweep),-1.25,1.25);
+ camera.rotation.set(elevation,f.chaseYaw+f.sweep,0,'YXZ');
+ camera.position.set(0,5.1,distance*1.25).applyQuaternion(camera.quaternion).add(position);
+ camera.rotateX(-.068);
 }
 export function flyFree(f,keys,dt,stick,terrain){
  f.t+=dt;
@@ -22,6 +29,10 @@ export function flyFree(f,keys,dt,stick,terrain){
  q.premultiply(turn.setFromAxisAngle(up.set(0,1,0),-Math.sin(f.roll)*.34*Math.cos(f.pitch)*dt)).normalize();
  forward.set(0,0,-1).applyQuaternion(q);
  angles.setFromQuaternion(q,'YXZ');
+ // Track course independently of bank. Ease through the heading reversal at loop apexes.
+ const delta=angles.y-f.chaseYaw;
+ const weight=Math.min(1,Math.hypot(forward.x,forward.z)*5);
+ f.chaseYaw+=clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-4*dt,4*dt)*weight;
  f.roll=-angles.z;f.pitch=angles.x;
  f.heading=(450-angles.y*180/Math.PI)%360;
  f.v=smooth(f.v,55+1.48*f.power-23*forward.y, .52);
