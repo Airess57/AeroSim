@@ -5,7 +5,8 @@ const strips=[
  [[221,234,496,111],[279,234,511,111]],
  [[226,248,500,112],[300,248,514,112]],
  [[327,337,699,82],[437,337,713,82]],
- [[228,310,630,94],[339,310,650,94]]
+ [[228,310,630,94],[339,310,650,94]],
+ [[437,187,258,75],[454,187,268,75]]
 ];
 export function atmosphere(canvas){
  const g=canvas.getContext('2d'),dots=Array.from({length:350},()=>[Math.random(),Math.random(),Math.random()]);
@@ -25,7 +26,7 @@ export function atmosphere(canvas){
     for(const [x,y,k] of dots){if(y>.10)continue;g.fillStyle='rgba(236,246,255,'+(.28+.7*k)+')';g.fillRect(x*768,y*341,1,1)}
    }
    g.shadowBlur=5;g.shadowColor='#ffca71';
-   for(const [x,y,X,Y] of strips[map===7?3:map-1]){
+   for(const [x,y,X,Y] of strips[map===8?6:map===7?3:map-1]){
     for(let i=0;i<=25;i++){
      const t=i/(11+.56*i),r=1.55-t*1.02;
      g.fillStyle=i===0?'#60ffac':i===25?'#ff5446':'#fff4d2';

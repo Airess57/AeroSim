@@ -3,7 +3,7 @@ export const day=()=>new Date(Date.now()+14400000).toISOString().slice(0,10);
 export const keys=['KeyA','KeyD','KeyW','KeyS','ArrowUp','ArrowDown','Space'];
 export function verify(jet,windy,log,map=4,windKt=undefined,side=1,entry=0,precip=0){
  if(![0,1,2].includes(precip))return;
- if(!Number.isInteger(map)||map<1||map>7||(windKt!==undefined&&(!Number.isInteger(windKt)||windKt<0||windKt>25)))return;
+ if(!Number.isInteger(map)||map<1||map>(jet===3?8:7)||(windKt!==undefined&&(!Number.isInteger(windKt)||windKt<0||windKt>25)))return;
  if(!Array.isArray(log)||log.length>24000||typeof windy!=='boolean')return;
  if(side!==1&&side!==-1)return;
  if(!Number.isInteger(entry)||entry<0||entry>3)return;

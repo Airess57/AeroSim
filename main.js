@@ -18,7 +18,7 @@ let jet=read('fleet3',2),sound=false,heightUntil=0,alertUntil=0,resultTime=0;
 const approach=()=>jet===3?146:jet===2?121:jet?138:66;
 const modelName=()=>jet===3?'F-16 Fighting Falcon':jet===2?'Gulfstream G550':jet?'Airbus A320':'Cessna 172';
 function selectAircraft(value){
- jet=value;store('fleet3',jet);translate()
+ jet=value;if(jet!==3&&setup.map===8)setup.map=4;store('fleet3',jet);translate()
 }
 const hangar=()=>t('Anqar','Hangar');
 const rank=()=>t('Sıralama','Rankings');
@@ -26,7 +26,7 @@ const controls=()=>t('İdarəetmə','Controls');
 const startText=()=>t('Uçuşa başla','Start flight');
 import {modes} from './modes.js';
 let setup={map:4,precip:0,wind:windy?9:0};
-const picker=modes(t,v=>{setup=v;lastRain=v.precip||1;lastWind=v.wind||9;dusk=v.clock;windy=v.wind>0;start()});
+const picker=modes(t,v=>{setup=v;lastRain=v.precip||1;lastWind=v.wind||9;dusk=v.clock;windy=v.wind>0;start()},()=>jet===3);
 const windText=()=>setup.wind?setup.wind+' kt':windy?t('Dəyişkən · 7–10 kt','Variable · 7–10 kt'):t('Sakit · 0 kt','Calm · 0 kt');
 const weather=()=>dusk===.52?t("Sübh","Dawn"):dusk===2?t('Gecə','Night'):dusk?t('Axşam','Dusk'):t('Gündüz','Daylight');
 function changeLanguage(){en=!en;store('en',en);translate()}
@@ -154,7 +154,7 @@ function settingsView(){
 function renderPanel(){
  let rows=[],heading='',msg='',btn=t('Geri','Back'),action=closePanel;
  const settings=dialog==='prefs'||dialog==='pause';$('panel').classList.toggle('settingsPanel',settings);if(settings)settingsView();
- $('options').hidden=!settings;$('secondary').hidden=dialog!=='pause';
+ $('soundCredit').hidden=!settings;$('options').hidden=!settings;$('secondary').hidden=dialog!=='pause';
  switch(dialog){
  case 'help':case 'pause':case 'prefs':
   heading=settings?t('Ayarlar','Settings'):controls();

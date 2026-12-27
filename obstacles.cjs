@@ -3,7 +3,7 @@ const fs=require('fs'),build=require('esbuild').buildSync,T=require('three');
 build({entryPoints:['world.js'],platform:'node',bundle:true,external:['three'],outfile:'dist/terrain.cjs'});
 const {valley}=require('./dist/terrain.cjs');
 const maps={};
-for(let m=1;m<=7;m++){
+for(let m=1;m<=8;m++){
  const list=maps[m]=[];
  valley(new T.Scene(),{},[],m,(x,y,z,w,h,l,layer,shape)=>{
   if(Math.abs(x)-w/2>72||z>1280||z< -1620||y+h<.25)return;

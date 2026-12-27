@@ -13,13 +13,14 @@ class E{
 globalThis.document={body:new E(),createElement:()=>new E()}
 globalThis.cancelAnimationFrame=()=>{}
 globalThis.matchMedia=()=>({matches:true})
-for(const en of [0,1]){
+for(const fighter of [false,true])for(const en of [0,1]){
  let result;
- const picker=modes((a,b)=>en?b:a,v=>result=v)
+ const picker=modes((a,b)=>en?b:a,v=>result=v,()=>fighter)
  picker.show()
  const p=document.body.lastChild,[head,cards,hero,opts,next]=p.children
  assert(hero.hidden&&opts.hidden&&next.hidden)
- for(let map=0;map<8;map++){
+ assert.equal(cards.children.length,fighter?9:8);if(fighter)assert.equal(picker.resolve().map,8);
+ for(let map=0;map<cards.children.length;map++){
  cards.children[map].onclick()
  assert(!hero.hidden&&!opts.hidden&&cards.hidden)
  for(let time=0;time<5;time++)for(let rain=0;rain<4;rain++)for(let wind=0;wind<3;wind++){
@@ -32,4 +33,4 @@ for(const en of [0,1]){
  }
  cards.children[1].onclick();next.onclick();assert.deepEqual(result,{map:1,clock:2,precip:2,wind:9})
 }
-console.log('960 combinations, back and flight settings passed')
+console.log('2040 combinations, back and flight settings passed')

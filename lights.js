@@ -39,12 +39,27 @@ export function lights(scene,plane,jet,gulf,fighter){
   const z=-(i*37%1200),x=365+Math.sin(i*3.75)*52;
   add(x,12+Math.sin(i*.57)*5,z,0xffcf84,.83);
  }
+ const baseStart=sizes.length;
+ for(let k=1;k<100;k++){
+  const t=k/100;
+  for(let side of [-1,1]){
+   const w=side*9;
+   add(-171-690*t+w*.55,1.04+28*Math.sin(t*Math.PI),-55+472*t+w*.83,0xffbf76,.52);
+   if(k===20||k===80)add(-171-690*t+w*.55,121,-55+472*t+w*.83,0xff2833,1.48,-1)
+  }
+ }
+ add(-78,47,-146,0xff342a,1.65,-1);
+ for(let z=-55;z>-1150;z-=20)add(75,.23,z,0x4e9aff,.79);
+ for(const z of [-78,-482,-913,-1139])for(let x=24;x<79;x+=7)add(x,.17,z,0x46ffae,.54);
+ for(let j=0;j<10;j++)for(let side of [-1,1])add(149,11,-124-j*103+side*17,0xffca82,.78);
  const geo=new T.BufferGeometry();
  for(const [name,arr,n] of [['position',points,3],['tint',colors,3],['size',sizes,1],['kind',kinds,1]])geo.setAttribute(name,new T.Float32BufferAttribute(arr,n));
- const uniforms={time:{value:0},height:{value:720},fade:{value:1}};
+  geo.setAttribute('district',new T.Float32BufferAttribute(sizes.map((_,i)=>i<airfieldStart?0:i<baseStart?1:2),1));
+ const uniforms={districtId:{value:0},time:{value:0},height:{value:720},fade:{value:1}};
  const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
  vertexShader:`
- uniform float time,height;
+ uniform float time,height,districtId;
+ attribute float district;
  attribute vec3 tint;
  attribute float size,kind;
  varying vec3 vColor;
@@ -56,6 +71,7 @@ export function lights(scene,plane,jet,gulf,fighter){
  gl_PointSize=size*clamp(height*(.009+1.85/d),5.,85.);
  vColor=tint;
  alpha=1.-smoothstep(1100.,2000.,d);
+ if(district>0.&&district!=districtId)alpha=0.;
  if(kind>0.)alpha*=1.-smoothstep(0.,35.,abs(kind-(620.-fract(time*1.5)*370.)));
  if(kind<0.)alpha*=step(.72,fract(time));
  }`,
@@ -110,7 +126,8 @@ export function lights(scene,plane,jet,gulf,fighter){
  return (f,renderer,dusk,impact)=>{
   const t=f.t;
   const {strobe,beacon}=aircraftLights[+f.jet];
-  geo.setDrawRange(0,[1,2,3,6,7].includes(f.map)?airfieldStart:sizes.length);runway.scale.z=(f.jet===true?2:1)*(f.map===2?.75:1);
+  uniforms.districtId.value=f.map===8?2:(f.map===5||f.map===4?1:0);
+  geo.setDrawRange(0,uniforms.districtId.value===2?sizes.length:uniforms.districtId.value===1?baseStart:airfieldStart);runway.scale.z=(f.jet===true?2:1)*(f.map===2?.75:1);
   fire.scale.setScalar(f.jet?3.2:1);
   uniforms.time.value=t;uniforms.height.value=renderer.domElement.height;uniforms.fade.value=dusk?1:.84;
   const angle=Math.atan2(f.h+1.2,Math.max(1,(125*runway.scale.z)-f.s))*180/Math.PI;
@@ -146,7 +163,7 @@ export function groundMaterial(u){
  m.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader='varying vec3 wp;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwp=(modelMatrix*vec4(position,1.)).xyz;');
-  shader.fragmentShader='uniform vec3 eye,beam; uniform float dusk,stretch,paved; varying vec3 wp;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  shader.fragmentShader='uniform vec3 eye,beam; uniform float dusk,stretch,paved,seconds,weather,baseMap; varying vec3 wp;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
     vec3 delta=wp-eye;
     float dist=length(delta);
     float spread=dot(normalize(delta),beam);
@@ -176,12 +193,30 @@ export function groundMaterial(u){
     if(diffuseColor.g>diffuseColor.r*1.08&&diffuseColor.g>diffuseColor.b*1.14){
      grass*=.97+.072*sin(wp.x*.54+sin(wp.z*.32))*cos(wp.z*.52)+.048*cos(wp.x*.17+wp.z*.33);
     }
+    bool glassBand=diffuseColor.b>diffuseColor.r*1.5&&diffuseColor.r<.05;
     diffuseColor.rgb*=grass*mix(vec3(1.),vec3(.22,.245,.31),min(dusk,1.));
     if(dusk>1.5)diffuseColor.rgb*=vec3(.19,.32,.54);
     float grain=sin(wp.x*2.4+sin(wp.z*.13))*cos(wp.z*.8);
     diffuseColor.rgb+=pavement*(.009+.0018*grain+pool*(dusk>1.5?.19:.04))*vec3(1.,.93,.8);
     vec3 lampColor=dusk>1.5?mix(vec3(.34,.42,.36),vec3(.115,.123,.14),pavement):vec3(.26,.24,.19)*mix(.32,.9,dusk);
     diffuseColor.rgb+=lampColor*spot;
+    if(baseMap>.5&&wp.x>375.&&dusk>.1&&glassBand){
+     vec2 win=floor(wp.zy*vec2(.32,.27));
+     float lit=step(.66,fract(sin(dot(win,vec2(25.34,28.56)))*12674.21));
+     diffuseColor.rgb+=lit*vec3(.44,.24,.084)*smoothstep(.12,.25,fract(wp.z*.32));
+    }
+    // Integrate varying mist density along sight lines into the low coastal layer.
+    if(baseMap>.5||weather>.5){
+     vec3 line=wp-cameraPosition;
+     float haze=0.;
+     for(int i=0;i<5;i++){
+      vec3 p=cameraPosition+line*((float(i)+.5)*.2);
+      float bank=.64+.19*sin(.016*p.x+.12*seconds)+.17*cos(.014*p.z+.09*seconds);
+      haze+=bank*exp(-max(p.y,0.)*.032)*(.32+.68*smoothstep(42.,350.,abs(p.x)));
+     }
+     float fog=1.-exp(-haze*length(line)*(.00022+.00012*min(1.,weather)));
+     diffuseColor.rgb=mix(diffuseColor.rgb,dusk>1.5?vec3(.026,.045,.089):dusk>.1?vec3(.52,.35,.28):vec3(.56,.68,.76),min(.81,fog));
+    }
   `);
  };
  return m

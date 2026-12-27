@@ -46,9 +46,10 @@ for(const jet of [false,true,2,3]){
  assert.equal(mine((await request({jet,player:a.player})).rows).name,'Əli');
  assert.equal((await request({jet,player:a.player})).rows.filter(x=>x.mine).length,1);
 }
-for(let map=1;map<=7;map++)for(const jet of [true,false,2,3]){
+for(let map=1;map<=8;map++)for(const jet of map===8?[3]:[true,false,2,3]){
  const side=map%2?1:-1;const f={...initial(jet,side),map,windKt:5,windy:true},log=[];
  fly(f,log);
+ if(map===8)for(const other of [false,true,2])assert.equal(verify(other,true,log,map,5,side),undefined);
  assert.equal(f.end,'ok');assert.equal(verify(jet,true,log,map,5,side)[0],f.score)
 }
 sql.exec('DELETE FROM landings');

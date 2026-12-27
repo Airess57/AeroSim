@@ -1,8 +1,9 @@
+import {exhaust} from './wake.js';
 import * as T from 'three';
 const V=(...p)=>new T.Vector3(...p);
 export const outline=[[0,-7.55],[.49,-5.4],[.61,-3.1],[1.3,-.75],[4.8,2.13],[4.8,.95],[5,.95],[5,3.86],[4.8,3.86],[4.8,3.56],[1.11,3.56],[1.07,4.86],[2.93,6.37],[2.66,7.22],[1.11,7.22],[.98,6.25],[.67,6.25],[.54,7.48],[0,7.5]];
 export function falcon(){
- const root=new T.Group();
+ const root=new T.Group(),updateExhaust=exhaust(root);
  const alloy=(color,metalness=.23,roughness=.55)=>new T.MeshStandardMaterial({color,metalness,roughness,side:T.DoubleSide});
  const iron=alloy(0x454850),rim=alloy(0xb7bec5,.58),dark=alloy(0x181c22),black=alloy(0x080a0e),stone=alloy(0x838689),white=alloy(0xdaddde);
  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1536;
@@ -26,7 +27,7 @@ export function falcon(){
   const m=new T.Mesh(geo,mat);parent.add(m);m.position.set(x,y,z);return m
  }
  function box(mat,x,y,z,w,h,d,p){return mesh(new T.BoxGeometry(w,h,d),mat,x,y,z,p)}
- function ball(mat,x,y,z,w,h,d,p){let m=mesh(new T.SphereGeometry(1,32,18),mat,x,y,z,p);m.scale.set(w,h,d);return m}
+ function ball(mat,x,y,z,w,h,d,p){let m=mesh(new T.SphereGeometry(1,64,32),mat,x,y,z,p);m.scale.set(w,h,d);return m}
  function rod(mat,a,b,r,p){
   let v=V(...a),u=V(...b),d=u.clone().sub(v),m=mesh(new T.CylinderGeometry(r,r,d.length(),12),mat,0,0,0,p);
   m.position.copy(v.lerp(u,.5));m.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());return m
@@ -38,7 +39,13 @@ export function falcon(){
   geo.setIndex(indices);geo.computeVertexNormals();return mesh(geo,mat,0,0,0,p)
  }
  // Rings follow the aircraft longitudinal axis, with a separate centreline for the intake.
- function shell(mat,rows,n=48){
+ function shell(mat,rows,n=96){
+  // Smooth the long lofts, preserving the hard lips at the engine and intake.
+  if(rows.length>=4&&rows.every((r,i)=>!i||r[0]>rows[i-1][0])){
+   const profile=new T.CatmullRomCurve3(rows.map(([z,w,h])=>V(z,w,h)));
+   const offset=new T.CatmullRomCurve3(rows.map(([z,,,y=0])=>V(z,y,0)));
+   rows=profile.getPoints(8*(rows.length-1)).map((p,i,a)=>[p.x,p.y,p.z,offset.getPoint(i/(a.length-1)).y])
+  }
   let pts=[],idx=[];
   for(let [z,w,h,y=0] of rows){
    let start=pts.length;
@@ -68,7 +75,7 @@ export function falcon(){
  box(iron,0,.732,-3.64,.46,.706,.29).rotation.x=-.28;
  box(black,0,1.024,-3.526,.32,.239,.219);
  ball(dark,0,.72,-4.812,.345,.166,.327);
- const glass=alloy(0x24313b,.47,.134);glass.transparent=true;glass.opacity=.79;
+ const glass=new T.MeshPhysicalMaterial({color:0x283743,roughness:.088,metalness:.27,clearcoat:1,clearcoatRoughness:.06,ior:1.49,transparent:true,opacity:.69});
  ball(glass,0,.592,-3.94,.455,.695,1.55);
  for(let z of [-3.056,-2.881]){
   const factor=Math.sqrt(1-((z+3.94)/1.55)**2);
@@ -100,6 +107,15 @@ export function falcon(){
   panel(iron,[[s*.58,-.46,3.37],[s*.86,-1.098,4.663],[s*.855,-1.095,5.15],[s*.56,-.44,4.95]],.03,root,true);
   rod(dark,[s*.079,1.32,5.967],[s*.079,3.249,6.148],.014)
  }
+ // Canopy seal and frame, hydraulic actuators, vents and access fasteners.
+ for(let s of [-1,1]){
+  for(let i=0;i<24;i++){
+   const edge=a=>[s*.461*Math.sin(a),.602,-3.94+1.556*Math.cos(a)];
+   rod(iron,edge(i*Math.PI/24),edge((i+1)*Math.PI/24),.016)
+  }
+  for(let i=0;i<9;i++)box(dark,s*.845,.22,1.6+i*.098,.033,.129,.035).rotation.x=.22;
+  for(let i=0;i<21;i++)ball(rim,s*(1.38+.157*i),.186-.0026*i,-.3+.128*i,.013,.011,.013)
+ }
  // Variable nozzle petals and recessed turbine
  shell(iron,[[6.38,.656,.63],[6.62,.681,.66],[7.441,.516,.511],[7.46,.478,.478],[6.42,.461,.46]]);
  for(let i=0;i<18;i++){
@@ -121,6 +137,7 @@ export function falcon(){
   if(s)box(stone,s*.756,-.836,.48,.064,.64,1.25,leg).rotation.z=s*.41
  }
  root.userData.move=f=>{
+  updateExhaust(f);
   for(let [s,p] of elevators)p.rotation.x=-f.elev*.27+s*f.ail*.095;
   for(let [s,p] of ailerons)p.rotation.x=.19-s*f.ail*.24;
   for(let [s,p] of brakes)p.rotation.x=-s*.76*f.spoiler;
@@ -128,7 +145,7 @@ export function falcon(){
    p.visible=!f.skid||f.t-f.touch.t<(s?.12:.38)||!!f.brokenSide&&s!==f.brokenSide;
    p.position.y=f.compression||0;p.rotation.x=s?0:Math.min(0,f.pitch)*.4
   }
-  burner.opacity=Math.max(0,f.power-45)/65
+  burner.opacity=f.ground||f.end?0:Math.max(0,f.power-45)/65
  };
  return root
 }

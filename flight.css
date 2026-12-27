@@ -311,3 +311,5 @@ nav .lang{gap:7px;width:auto;padding:0 13px;font-size:13px;color:#b5c4d6}
  #panel.settingsPanel .cta,#panel.settingsPanel .ghost{width:49%}
  #panel.settingsPanel .ghost{margin-left:2%}
 }
+
+#soundCredit:not([hidden]){display:block;color:#9badc4;font-size:11px;line-height:1.4;text-align:center;margin-top:12px}

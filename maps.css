@@ -47,3 +47,9 @@
 @media(max-width:950px){#modes #mapPreview+section{grid-template-columns:1fr;gap:0}#modes #mapPreview{width:min(100%,100vh)}}
 @media(max-width:600px){#modes>div{font-size:18px}#modes #mapPreview{position:sticky;top:0;z-index:3;box-shadow:0 -25px #0d192b}#modes nav button{font-size:12px;padding:12px 1px}#modes h3{font-size:16px}#modes>button{margin:16px auto}}
 @media(prefers-reduced-motion:reduce){#modes #mapPreview{animation:none}#mapPreview>i{transition:none}}
+
+#modes section:first-of-type button:nth-child(9) i,#modes #mapPreview[data-base=true] i{background:url(BASE_ART) center center/cover!important}
+#modes section:first-of-type:has(button:nth-child(9)){grid-template-columns:repeat(3,1fr)}
+#modes section:first-of-type button:nth-child(9){order:-1}
+@media(min-width:801px){#modes section:first-of-type:has(button:nth-child(9)) button{aspect-ratio:2.32}}
+@media(max-width:650px){#modes section:first-of-type:has(button:nth-child(9)){grid-template-columns:repeat(2,1fr)}#modes section:first-of-type button:nth-child(9){grid-column:span 2;aspect-ratio:2.85}}

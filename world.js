@@ -1,3 +1,5 @@
+import {sky,sea,environment} from './weather.js';
+import {vortices} from './wake.js';
 import {cockpit} from './cockpit.js';
 import {fracture} from './fracture.js';
 import {lights,groundMaterial} from './lights.js';
@@ -11,44 +13,11 @@ let seed=771;
 const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
 const sin=Math.sin,cos=Math.cos,abs=Math.abs;
 const V=(...args)=>new T.Vector3(...args);
-function sky(scene,u){
- const m=new T.ShaderMaterial({uniforms:u,side:T.BackSide,depthWrite:false,
- vertexShader:`varying vec3 ray;
- void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`uniform float dusk; varying vec3 ray;
- float hash(vec2 p){vec3 p3=fract(vec3(p.xyx)*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
- float n(vec2 p){
- vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
- return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
- void main(){
- vec3 d=normalize(ray);float y=max(.005,d.y);
- vec3 col=mix(vec3(.91,.9,.85),vec3(.12,.49,.82),1.-exp(-y*6.1));
- vec2 p=d.xz/(y+.06)*2.2;
- float v=n(p)*.55+n(p*2.17)*.25+n(p*4.61)*.125+n(p*9.3)*.06+n(p*18.)*.03;
- vec3 cloud=mix(vec3(.79,.80,.82),vec3(1.,.99,.92),smoothstep(.47,.69,v));
- col=mix(col,cloud,smoothstep(.51,.65,v)*smoothstep(.025,.12,y));
- float f=max(0.,dot(d,normalize(vec3(.63,.42,-1.))));
- vec3 rose=mix(vec3(1.,.715,.54),vec3(.21,.28,.51),1.-exp(-y*5.8));
- rose=mix(rose,vec3(.85,.68,.68),smoothstep(.42,.67,v)*.64);
- col=mix(col,rose,min(dusk,1.));
- if(abs(dusk-.52)<.01){col=mix(vec3(1.,.62,.43),vec3(.31,.44,.7),1.-exp(-y*8.));col+=vec3(1.,.82,.42)*pow(max(0.,dot(d,normalize(vec3(-.34,.082,-1.)))),550.);col=mix(col,cloud,.32*smoothstep(.51,.65,v));}
- if(dusk>1.5){
-  vec2 grid=vec2(atan(d.x,-d.z),asin(clamp(d.y,-1.,1.)))*95.;
-  float star=hash(floor(grid));
-  float moon=length(d-normalize(vec3(-.161,.141,-1.)));
-  col=mix(vec3(.15,.205,.34),vec3(.013,.022,.086),1.-exp(-y*6.));
-  col+=vec3(.82,.91,1.)*(smoothstep(.975,1.,star)*(1.-smoothstep(.02,.19,length(fract(grid)-.5)))*smoothstep(.02,.09,y)+.19*exp(-moon*23.)+(1.-smoothstep(.012,.013,moon))*(.85+.18*n(d.xy*331.)));
-  col=mix(col,vec3(.155,.186,.26),smoothstep(.49,.72,v)*.48);f=0.;
- }
- gl_FragColor=vec4(col+vec3(1.,.8,.46)*pow(f,12.)*.26,1.);
- }`});
- const mesh=new T.Mesh(new T.SphereGeometry(10500,32,24),m);scene.add(mesh);return mesh;
-}
 // Bake the static valley into a small set of unlit, vertex-coloured meshes.
 function valley(scene,u,terrain,map,obstacle){
  let layer=0;
  seed=771+map;
- const island=map===3,ice=map===7,sand=map===6,flat=[1,2,5].includes(map),city=map===5||map===4;
+ const baseField=map===8,island=map===3,ice=map===7,sand=map===6,flat=[1,2,5].includes(map),city=map===5||map===4;
  let p=[],c=[];
  function tri(a,b,d,col,k=1){p.push(...a,...b,...d);for(let i=0;i<3;i++)c.push(col.r*k,col.g*k,col.b*k)}
  function quad(a,b,d,e,col,k=1){tri(a,b,d,col,k);tri(a,d,e,col,k)}
@@ -67,11 +36,19 @@ function valley(scene,u,terrain,map,obstacle){
  }
  const grass=C(ice?0xe8f5ff:sand?0xdab47a:map===2?0x978344:map===5?0x548039:0x78964a),snow=C(0xf5f2e9),rock=C(0x6c7784),fir=C(0x264d3c);
  function height(x,z){
+ if(baseField){
+  // The bay floods the basin below the embankment, leaving a flat runway shelf.
+  const coast=79+16*sin(x*.012)+13*sin(x*.031)-116*Math.exp(-(((x+414)/135)**2));
+  const shore=Math.max(abs(x+100)-650+56*sin(.01*z),coast-z);
+  const ridge=Math.max(0,abs(x)-360+sin(z*.007)*68,(-z-1390)*.17);
+  const relief=.206+.052*sin(.003*x+.003*z)+.037*cos(.006*z-.004*x)+.009*sin(.018*x+.016*z)+.002*cos(.042*z-.04*x);
+  return Math.max(-22,Math.min(0,shore*.28))+Math.max(0,Math.min(1,shore/110))*ridge*relief*Math.min(1,Math.max(0,(abs(x)-762)/140+(z<0?-z/90:0)+(x>0?1:0)));
+ }
  const r=Math.max(0,Math.max(abs(x)-480,(-z-2000)*.145));
  const h=r*(.30+.09*sin(.0045*z+.004*x)+.07*cos(.011*x+.001*z)+.09*sin(.0024*x-.0028*z)+.035*cos(.018*z+.021*x)+.015*sin(.058*x-.026*z));
  return flat?h*.075:sand?Math.round(h*.25/32)*32:island?0:h;
  }
- if(!island&&!flat&&!sand)for(let i=0;i<3;i++){
+ if(!baseField&&!island&&!flat&&!sand)for(let i=0;i<3;i++){
  const n=150, lines=[];let base=3900+i*820;
  for(let j=0;j<=n;j++){
  const a=(j/n-.5)*2.5;let max=base*(.056+i*.028+.016*sin(j*.39+i*8)+.008*sin(j*.71)+rnd()*.021);
@@ -88,18 +65,18 @@ function valley(scene,u,terrain,map,obstacle){
  const shade=(.54+.36*rnd()+clamp((b[1]-a[1])/200,-.35,.26));
  tri(a,b,d,col,shade);tri(a,d,e,e[1]>530?snow:col,shade*.88);
  }}
- const step=60;
- for(let x=-3000;x<3000;x+=step)for(let z=-5100;z<1260;z+=step){
- let pt=(a,b)=>[a,height(a,b)-.45,b];
+ const step=baseField?30:60;
+ for(let x=-3000;x<3000;x+=step)for(let z=-5100;z<(baseField?2130:1260);z+=step){
+ let pt=(a,b)=>[a,island?-5:height(a,b)-.45,b];
  let a=pt(x,z),b=pt(x+step,z),d=pt(x+step,z+step),e=pt(x,z+step);
- const col=island?C(0x198ea1):sand?grass:ice?snow:a[1]>680+rnd()*180?snow:a[1]>430?rock:a[1]>50?fir:grass;
+ const col=baseField?(a[1]<-1?C(0xa5805c):a[1]>155?C(0x746d67):a[1]>32?C(0x46543a):C(0x7e8654)):island?C(0x198ea1):sand?grass:ice?snow:a[1]>680+rnd()*180?snow:a[1]>430?rock:a[1]>50?fir:grass;
  let s=clamp(.77+.34*(b[1]-a[1])/60-.3*(e[1]-a[1])/60+rnd()*.19,.3,1.3);
  tri(a,b,d,col,s);tri(a,d,e,col,s*.95);
  }
  if(island){
  strip(0,-.32,-615,280,1330,C(0xe3cc87));strip(0,-.25,-615,243,1290,grass);
- for(let i=0;i<1200;i++)strip(rnd()*3000-1500,-.36,rnd()*3200-1800,4+rnd()*38,1,C(0x68bdc9))
- }else strip(0,-.28,-260,960,2920,grass);
+
+ }else if(!baseField)strip(0,-.28,-260,960,2920,grass);
  if(sand)for(let i=0;i<110;i++){
  const x=(i%2?1:-1)*(310+rnd()*1100),z=920-rnd()*3900,h=32+rnd()*110,w=65+rnd()*120;
  for(let k=0;k<4;k++)box(x,k*h/4-1,z,w*(1-k*.12),h/4+1,w*(1-k*.12),C([0xb7764e,0xca8958,0xb66842,0xdc9c6c][k]))
@@ -116,7 +93,7 @@ function valley(scene,u,terrain,map,obstacle){
  strip(x,-.21,z,79,118,col);
  for(let r=0;r<16;r++)strip(x-36+r*4.8,-.19,z,2,116,col.clone().multiplyScalar(.89));
  }
- strip(0,-.15,-615,166,island?1260:1450,grass);
+ strip(0,-.15,-615,166,baseField?1320:island?1260:1450,grass);
  const river=z=>-360+sin(z*.008)*62+sin(z*.002)*67;
  if(map===4)for(let z=-1680;z<1100;z+=20){
  let x=river(z),b=river(z+20);
@@ -126,6 +103,7 @@ function valley(scene,u,terrain,map,obstacle){
  finish();
  const forest=map===2?[0xd36b23,0xb44116,0xf2aa28,0x865027,0x584321].map(C):ice?[0x648486,0x4a686e,0xc2d9da,0x698788,0x304a52].map(C):[0x274e35,0x315739,0x3e6031,0x314e35,0x496937].map(C);
  function tree(x,z,h){
+ if(baseField&&(height(x,z)<0||abs(x)<310||x>350&&z<175))return;
  if(abs(x)<70&&z<0&&z>-1200)return;
  if(city&&((x<0&&x>-225&&z<15&&z>-1210)||(map===5&&z>255&&abs(x)<440)))return;
  if(sand||(island&&(abs(x)>110||z>0||z< -1230))||((ice||map===2)&&x< -82)||(flat&&map!==2&&rnd()>(map===5?.67:.14)))return;
@@ -251,6 +229,83 @@ function valley(scene,u,terrain,map,obstacle){
    for(const s of [-1,1])for(const dz of [-2,2])box(30+1.42*s,.02,z+dz,.4,1.08,1.14,black)
   }
  }
+ if(baseField){
+  const concrete=C(0x878780),slate=C(0x414a48),shade=C(0x1e2528),cream=C(0xd9d6b9);
+  // Shelters, apron, taxi links and a glazed control tower.
+  strip(140,-.105,-594,173,1155,concrete);
+  strip(75,-.054,-598,1,1120,yellow);
+  for(const z of [-78,-482,-913,-1139]){
+   strip(56,-.036,z,73,15,edge);strip(55,-.012,z,72,.44,yellow)
+  }
+  for(let j=0;j<10;j++){
+   const z=-124-j*103;
+   strip(130,-.05,z,110,.38,yellow);
+   box(180,0,z,57,6,44,slate);
+   for(let k=0;k<12;k++){
+    const arch=i=>[6+15*sin(i*Math.PI/12),z+22*cos(i*Math.PI/12)];
+    let [y,a]=arch(k),[Y,b]=arch(k+1);
+    quad([151,y,a],[210,y,a],[210,Y,b],[151,Y,b],slate,1.1+.38*cos(k*.38));
+    tri([151,6,z],[151,y,a],[151,Y,b],concrete)
+   }
+   box(150,0,z,2,10,29,shade);
+   for(const s of [-1,1])box(150,0,z+s*17,3,11,1,cream)
+  }
+  box(-78,-.4,-146,11,27,11,concrete);
+  for(const [y,w,h,col] of [[24,16,2,slate],[26,18,6,C(0x254457)],[32,20,1.5,cream],[33.5,9,2,slate],[34,.7,11,paint]])box(-78,y,-146,w,h,w,col);
+  for(const x of [-86,-82,-78,-74,-70])box(x,26,-136.85,.46,6,.46,cream);
+  box(-78,45,-146,2,1,2,C(0xee4232));
+  for(let i=0;i<6;i++){
+   const z=-220-i*101;
+   box(-128,-.5,z,65,8,37,slate);box(-128,8,z,67,1,39,concrete);
+   for(let j=0;j<5;j++)box(-95,0,z-14+j*7,1,6,5,shade)
+  }
+  // Suspension bridge with a central span across the western inlet.
+  const red=C(0xb5432e);
+  function bridge(t,y,w=0){return [-171-690*t+w*.55,y,-55+472*t+w*.83]}
+  function rail(t,a,h,H,w,r,col){
+   let A=bridge(t,h,w),B=bridge(a,H,w);
+   quad(A,B,bridge(a,H+r,w),bridge(t,h+r,w),col);
+   quad(A,B,bridge(a,H,w+r),bridge(t,h,w+r),col)
+  }
+  for(let i=0;i<100;i++){
+   const t=i/100,b=t+.01;
+   const deck=t=>.18+28*sin(t*Math.PI),cable=t=>t<.2?4+535*t:t>.8?4+535*(1-t):44+745*(t-.5)**2;
+   const y=deck(t),Y=deck(b);
+   quad(bridge(t,y,-9),bridge(t,y,9),bridge(b,Y,9),bridge(b,Y,-9),slate);
+   for(let side of [-1,1]){
+    const w=9*side;
+    rail(t,b,y-4,Y-4,w,4,red);rail(t,b,cable(t),cable(b),w,1.5,cream);
+    const [x,,z]=bridge(t,y,w);
+    if(i%2===0)box(x,y,z,.7,cable(t)-y,.7,cream);
+    if(i===20||i===80){box(x,-15,z,7,134,7,red);box(x,119,z,2,2,2,paint)}
+   }
+  }
+  path(-171,-55,-86,-113,18,.18,slate);
+  path(-86,-113,-86,-1025,18,.18,slate);
+  path(-170,-55,-86,-113,.4,.2,yellow);
+  path(-86,-113,-86,-1025,.4,.2,yellow);
+  for(let t of [.2,.8])for(let y of [47,87,107]){
+   let [x,,z]=bridge(t,y);box(x,y,z,15,4,19,red)
+  }
+  // Dense, repeatable hillside districts. Keep the flight corridor clear.
+  for(let row=0;row<48;row++)for(let column=0;column<48;column++){
+   const x=402+column*25+(column>>2)*9+4*sin(row*4.3+column),z=127-row*34;
+   const y=height(x,z);
+   if(y<0||y>365||column%13===7||row%8===6)continue;
+   const h=10+Math.pow(.5+.5*sin(x*13+z*41),3)*33;
+   const tint=[0xb6a793,0xd4c2a9,0x9ca19c,0xc5b9ad,0x99958b][(column*7+row)%5];
+   box(x,y-12,z,16,12+h,23,C(tint));
+   if(column<18){
+    box(x,y+h,z,17,1.3,24,slate);
+    for(let k=4;k<h;k+=5)quad([x-8.1,y+k,z-9],[x-8.1,y+k,z+9],[x-8.1,y+k+2,z+9],[x-8.1,y+k+2,z-9],C(0x324657))
+   }
+  }
+  // Light gantries continue on piles across the water.
+  for(let z=90;z<=600;z+=30){
+   box(0,-.4,z,7,.47,.4,slate);
+   for(let s of [-1,1])box(2.5*s,-12,z,.5,12,.5,concrete)
+  }
+ }
  if(map===5){
   function planeShadow(x,z,w,l,h){
    const dx=h*.61,dz=h*.39;
@@ -311,7 +366,7 @@ function valley(scene,u,terrain,map,obstacle){
  const gravel=C(ice?0xa1b3bf:sand?0xb99362:turf?0x819952:0x888578);
  const stopRed=C(0xda3425),metal=C(0x74818b);
  for(const s of [-1,1]){
-  const exits=city?(s<0?[8,313,593,883,1192]:[65,530,1115]):[];
+  const exits=baseField&&s>0?[78,482,913,1139]:city?(s<0?[8,313,593,883,1192]:[65,530,1115]):[];
   for(let i=0;i<120;i++){
    const z=-5-i*10;
    if(exits.some(v=>abs(z+v)<13))continue;
@@ -359,7 +414,7 @@ function valley(scene,u,terrain,map,obstacle){
   for(let i=0;i<6;i++)box(x+5,i*1.35,z,.23,1.35,.23,i%2?paint:stopRed);
   box(x+5,8.1,z,1.95,.1,.14,metal);
   for(const d of [-1,1])box(x+5+d*.92,8.14,z,.26,.27,.26,black);
-  if(!city)for(let i=0;i<100;i++){
+  if(!city&&!(baseField&&s>0))for(let i=0;i<100;i++){
    const a=67*s,b=-12*i;
    box(a,-.16,b,.13,1.95,.13,metal);
    for(const y of [.52,1.62])box(a,y,b-6,.08,.07,12,metal)
@@ -371,11 +426,15 @@ function valley(scene,u,terrain,map,obstacle){
 export {valley};
 export function createWorld(canvas){
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
  const panels=new Map(),damage=fracture(renderer);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.72,12500);
  scene.fog=new T.FogExp2(0xb8d0e0,.000241);
  const u={paved:{value:1},stretch:{value:1},dusk:{value:1},eye:{value:V(0,0,0)},beam:{value:V(0,0,-1)}};
- const dome=sky(scene,u);
+ const lean=matchMedia('(pointer:coarse)').matches||navigator.hardwareConcurrency<=4;
+ Object.assign(u,{seconds:{value:0},baseMap:{value:0},weather:{value:0},windSpeed:{value:0},solar:{value:V(0,1,0)},samples:{value:lean?5:10}});
+ const dome=sky(scene,u),water=sea(scene,u),trail=vortices(scene);
+ environment(scene,renderer);
  const sun=new T.DirectionalLight(0xffecd1,2.25);sun.position.set(6,9,4);const hemi=new T.HemisphereLight(0xe2f3ff,0xbca786,1.77);scene.add(sun,hemi);
  const coneGeo=new T.ConeGeometry(12,86,32,1,true);coneGeo.translate(0,-43,0);coneGeo.rotateX(Math.PI/2);
  const shaft=new T.Mesh(coneGeo,new T.ShaderMaterial({uniforms:{strength:{value:0}},transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
@@ -513,7 +572,7 @@ export function createWorld(canvas){
  let W=0,H=0;
  function draw(f,first,dusk=true,finish=-1){
  if(W!==innerWidth||H!==innerHeight){
-  W=innerWidth;H=innerHeight;renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix()
+  W=innerWidth;H=innerHeight;renderer.setPixelRatio(Math.min(lean?1.1:1.55,devicePixelRatio));renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix()
  }
  const {x,h,s,pitch,roll,vx}=f;
  const j=f.jet,g=j===2,plane=j===3?fighter:g?gulf:j?jet:cessna,scale=j===3?1.05:g?2.63:j?3.28:1;
@@ -537,7 +596,7 @@ export function createWorld(canvas){
  plane.position.set(x,h+(j===3?1.63:g?2.52:j?4.1:1.25)-compression+(f.ground?(j===3?.98:g?1.74:j?1.98:.38)*Math.sin(pitch):0),-s);
  plane.rotation.set(pitch,-Math.atan2(vx,Math.max(f.v,20))*.72,-roll,'YXZ');
  plane.userData.move({...f,compression,collapse});
- shadow.visible=!j;jetShade.visible=!!j;jetShade.scale.setScalar(j===3?.5:1);jetShade.material.map=j===3?falconMask:g?gulfMask:busMask;
+ shadow.visible=!j;jetShade.visible=!!j&&!(currentMap===8&&s< -78);jetShade.scale.setScalar(j===3?.5:1);jetShade.material.map=j===3?falconMask:g?gulfMask:busMask;
  jetShade.position.set(x-(h+3.4)*.55,.041,-s-(h+3.4)*.32);
  jetShade.rotation.order='YXZ';jetShade.rotation.y=plane.rotation.y;
  jetShade.material.opacity=(dusk===2?.35:.78)*Math.exp(-h*.052);
@@ -546,6 +605,14 @@ export function createWorld(canvas){
  const distance=Math.max(24,19/camera.aspect)*scale;
  const impact=finish>=0&&['short','gear','tail','outside','fast','wing'].includes(f.end);
  const night=dusk===2;u.dusk.value=Number(dusk);
+ u.seconds.value=f.t;u.windSpeed.value=f.wind||0;u.weather.value=f.precip||0;
+ u.baseMap.value=Number(currentMap===8);
+ water.visible=currentMap===8||currentMap===3;
+ water.position.y=currentMap===8?-3:-1.7;
+ u.solar.value.set(night?-.16:dusk===.52?-.21:dusk?.24:.29,night?.15:dusk===.52?.066:dusk?.094:.182,-1).normalize();
+ sun.position.copy(u.solar.value).multiplyScalar(12);
+ scene.environmentIntensity=night?.14:dusk?.6:1.04;
+ trail(f,plane,night);
  hemi.intensity=night?.62:1.77;sun.color.set(night?0x8faeff:0xffecd1);
  u.eye.value.set(x,impact?-300:h+1.48*scale,-s-2*scale);
  u.beam.value.set(vx*.02,(night?-.12:-.19)+pitch*1.6,impact?1:-1).normalize();

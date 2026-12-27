@@ -1,7 +1,7 @@
 // All buffers come from edited recordings in assets/. No network or system TTS.
 import samples from 'recorded-sounds';
 import {clamp,cues} from './flight.mjs';
-let high,horn,ctx,alarm,master,engine,rolling,playing=false,nextCue,until=0,queue=[],bounced=false,lastGround=false,spoken;
+let pass,high,horn,ctx,alarm,master,engine,rolling,playing=false,nextCue,until=0,queue=[],bounced=false,lastGround=false,spoken;
 const buffers={},active=new Set();
 export function volume(on){
  if(alarm)alarm.gain.value=.48;
@@ -25,12 +25,12 @@ function play(key,rate=1,gain=1,loop=false){
  src.start();return {src,level,d:src.buffer.duration/rate}
 }
 export function stop(){
- high=horn=null;playing=false;queue=[];until=0;bounced=false;lastGround=false;rolling=engine=spoken=null;
+ pass=high=horn=null;playing=false;queue=[];until=0;bounced=false;lastGround=false;rolling=engine=spoken=null;
  for(const src of active)src.stop();active.clear()
 }
 export function startSound(jet,on){
  stop();nextCue=cues();
- try{init();ctx.resume().catch(()=>{});master.gain.cancelScheduledValues(ctx.currentTime);master.gain.value=on?.78:0;volume(on);engine=play(jet?'jet':'prop',1,0,true);if(jet)high=play('jetHigh',1,0,true);playing=true}
+ try{init();ctx.resume().catch(()=>{});master.gain.cancelScheduledValues(ctx.currentTime);master.gain.value=on?.78:0;volume(on);engine=play(jet?'jet':'prop',1,0,true);if(jet){high=play('jetHigh',1,0,true);pass=play('flyby',1,0,true)}playing=true}
  catch(err){console.warn('Audio unavailable',err)}
 }
 export function impactSound(jet){if(ctx&&buffers.impact)play(jet?'jetImpact':'impact',1,.91)}
@@ -44,7 +44,9 @@ export function tick(f){
  if(high){
   const drive=Math.max(.94*f.reverse,clamp((.76*f.power+.24*f.throttle)/100,0,1));
   high.src.playbackRate.setTargetAtTime(f.jet===3?.76+drive*.68:.67+drive*.55,now,.12);
-  high.level.gain.setTargetAtTime(.92*drive**1.65,now,.11)
+  high.level.gain.setTargetAtTime(.65*drive**1.65,now,.11);
+  pass.src.playbackRate.setTargetAtTime(.77+drive*(f.jet===3?.52:.28),now,.22);
+  pass.level.gain.setTargetAtTime((f.jet===3?.84:.57)*(.11+drive**1.6),now,.14)
  }
  if(f.stall&&!f.ground&&!f.end){
   if(!horn)horn=play('beep',1,.62,true)
