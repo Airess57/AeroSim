@@ -2,7 +2,7 @@ import * as T from 'three';
 import {clamp} from './flight.mjs';
 
 // Runway lights share one draw call. Preserve small points of light at a distance.
-export function lights(scene,plane,jet,gulf){
+export function lights(scene,plane,jet,gulf,fighter){
  const points=[],colors=[],sizes=[],kinds=[],papi=[];
  function add(x,y,z,color,size,kind=0){
   points.push(x,y,z);colors.push(...new T.Color(color).toArray());sizes.push(size);kinds.push(kind);
@@ -79,19 +79,19 @@ export function lights(scene,plane,jet,gulf){
   const sprite=new T.Sprite(m);sprite.position.set(x,y,z);sprite.scale.setScalar(size);sprite.renderOrder=5;parent.add(sprite);return sprite;
  }
  const aircraftLights=[];
- for(const [craft,isJet] of [[plane,false],[jet,true],[gulf,2]]){
- const strobe=[],biz=isJet===2,size=biz?2.32:isJet?3.15:1;
- const wingX=biz?13.7:isJet?17.38:5.53,wingY=biz?.5:isJet?1.09:.955,wingZ=biz?6.12:isJet?5.59:.23;
+ for(const [craft,isJet] of [[plane,false],[jet,true],[gulf,2],[fighter,3]]){
+ const strobe=[],biz=isJet===2,fighterJet=isJet===3,size=fighterJet?.8:biz?2.32:isJet?3.15:1;
+ const wingX=fighterJet?4.94:biz?13.7:isJet?17.38:5.53,wingY=fighterJet?.145:biz?.5:isJet?1.09:.955,wingZ=fighterJet?2.18:biz?6.12:isJet?5.59:.23;
  for(let side of [-1,1]){
   const x=side*wingX, color=side<0?0xff1710:0x00ff6a;
   glow(craft,x,wingY,wingZ,color,.64*size);
   glow(craft,x,wingY,wingZ,0xfffce8,.16*size);
   strobe.push(glow(craft,x,wingY,wingZ+.1,0xe0f2ff,.82*size));
  }
- const tz=biz?14.7:isJet?18.91:4.82,ty=biz?.56:isJet?1.1:.21;
+ const tz=fighterJet?6.56:biz?14.7:isJet?18.91:4.82,ty=fighterJet?3.39:biz?.56:isJet?1.1:.21;
  glow(craft,0,ty,tz,0xfff7d6,.65*size);
  glow(craft,0,ty,tz,0xffffff,.26*size);
- const beacon=glow(craft,0,biz?1.32:isJet?2.075:1.94,isJet?0:4.75,0xff1b0b,.7*size);
+ const beacon=glow(craft,0,fighterJet?.921:biz?1.32:isJet?2.075:1.94,isJet?0:4.75,0xff1b0b,.7*size);
  aircraftLights.push({strobe,beacon});
  }
  const fire=new T.Group();scene.add(fire);

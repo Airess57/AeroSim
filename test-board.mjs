@@ -18,7 +18,7 @@ function fly(f,log){
   step(f,new Set(bits?[bits===64?'Space':bits===1?'KeyA':'KeyD']:[]),1/90)
  }
 }
-for(const jet of [false,true,2]){
+for(const jet of [false,true,2,3]){
  const f=initial(jet),log=[];
  fly(f,log);
  const result=verify(jet,false,log);
@@ -46,7 +46,7 @@ for(const jet of [false,true,2]){
  assert.equal(mine((await request({jet,player:a.player})).rows).name,'Əli');
  assert.equal((await request({jet,player:a.player})).rows.filter(x=>x.mine).length,1);
 }
-for(let map=1;map<=7;map++)for(const jet of [true,false,2]){
+for(let map=1;map<=7;map++)for(const jet of [true,false,2,3]){
  const side=map%2?1:-1;const f={...initial(jet,side),map,windKt:5,windy:true},log=[];
  fly(f,log);
  assert.equal(f.end,'ok');assert.equal(verify(jet,true,log,map,5,side)[0],f.score)
@@ -54,7 +54,7 @@ for(let map=1;map<=7;map++)for(const jet of [true,false,2]){
 sql.exec('DELETE FROM landings');
 console.log('Ranked flights, two pilots, duplicates, validation, aircraft separation OK')
 
-for(const jet of [false,true,2])for(const entry of [1,2,3])for(const side of [-1,1]){
+for(const jet of [false,true,2,3])for(const entry of [1,2,3])for(const side of [-1,1]){
  const f=initial(jet,side,entry),log=[];
  while(!f.end&&log.length<9000){let x=f.ground?0:Math.max(-1,Math.min(1,-f.x*.05-f.vx*.16-f.roll*2.1));log.push([1/90,f.ground?64:0,x,0,f.throttle]);step(f,new Set(f.ground?['Space']:[]),1/90,{x,y:0})}
  assert.equal(f.end,'ok');assert.equal(verify(jet,false,log,4,undefined,side,entry)[0],f.score)
@@ -75,3 +75,4 @@ for(const jet of [false,true,2])for(const entry of [1,2,3])for(const side of [-1
  log[100][5]=26;assert.equal(verify(true,false,log,4,0),undefined);
  log[100][5]=0;log[100][6]=3;assert.equal(verify(true,false,log,4,0),undefined)
 }
+

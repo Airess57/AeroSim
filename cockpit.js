@@ -4,7 +4,7 @@ export function cockpit(j){
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(43.6,1,.05,12),panel=new T.Group();
  cam.position.z=5;scene.add(panel,new T.HemisphereLight(0xf4f9ff,0x48566a,1.7));
  const key=new T.DirectionalLight(0xfff2dc,1.8);key.position.set(-4,5,4);scene.add(key);
- const charcoal=0x151c24,base=j===2?0x343641:j?0x465d75:0x706c61;
+ const charcoal=0x151c24,base=j===3?0x2a3036:j===2?0x343641:j?0x465d75:0x706c61;
  function box(x,y,z,w,h,d,color,parent=panel){
   const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color,roughness:.64}));
   parent.add(o);o.position.set(x,y,z);return o
@@ -15,13 +15,13 @@ export function cockpit(j){
  const posts=[];
  for(const s of [-1,1]){
   const p=box(0,.6,-.35,j?.17:.093,4.8,.36,base,scene);
-  p.rotation.z=s*(j===2?.33:j?.23:.14);posts.push(p);
+  p.rotation.z=s*(j===2?.33:j?.23:.14);p.visible=j!==3;posts.push(p);
   box(s*2,-1.44,0,.42,.6,.14,charcoal);
   for(let n=0;n<3;n++)box(s*2,-1.26-n*.17,.09,.29,.078,.06,[0x72b2c5,0x59b891,0xd8a052][n])
  }
  const helm=new T.Group();panel.add(helm);
- helm.position.set(j===true?-1.79:0,-1.77,.47);
- if(j===true){
+ helm.position.set(j===3?1.79:j===true?-1.79:0,-1.77,.47);
+ if(j===true||j===3){
   box(0,0,0,.12,.55,.15,charcoal,helm);box(.03,.28,0,.075,.058,.12,0xc34634,helm)
  }else{
   box(0,-.07,0,1,.092,.13,charcoal,helm);

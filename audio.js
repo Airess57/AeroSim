@@ -39,11 +39,11 @@ export function tick(f){
  const events=nextCue(f);
  if(!playing)return events;
  const now=ctx.currentTime,rpm=Math.max(f.power/100,f.reverse*.89);
- engine.src.playbackRate.setTargetAtTime(.73+rpm*.64,now,.19);
+ engine.src.playbackRate.setTargetAtTime(f.jet===3?.91+rpm*.74:.73+rpm*.64,now,.19);
  engine.level.gain.setTargetAtTime(f.jet?.13+.19*rpm:.18+rpm*.49,now,.14);
  if(high){
   const drive=Math.max(.94*f.reverse,clamp((.76*f.power+.24*f.throttle)/100,0,1));
-  high.src.playbackRate.setTargetAtTime(.67+drive*.55,now,.12);
+  high.src.playbackRate.setTargetAtTime(f.jet===3?.76+drive*.68:.67+drive*.55,now,.12);
   high.level.gain.setTargetAtTime(.92*drive**1.65,now,.11)
  }
  if(f.stall&&!f.ground&&!f.end){

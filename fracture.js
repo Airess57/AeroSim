@@ -13,7 +13,7 @@ export function fracture(renderer){
   if(active&&(plane!==active||f.end!=='wing'))reset();
   if(f.end!=='wing')return;
   const side=f.strike?.side||Math.sign(f.roll)||1;
-  const cut=f.jet===2?7.2:f.jet?9.5:2.6;
+  const cut=f.jet===3?2.86:f.jet===2?7.2:f.jet?9.5:2.6;
   plane.updateWorldMatrix(true,true);
   const inverse=plane.matrixWorld.clone().invert();
   if(!active){

@@ -63,3 +63,8 @@
  #home.g550:before{background-size:102% auto;mask-image:linear-gradient(transparent,#000 9vw,#000 37vw,transparent 57vw)}
  #home #fleet #gulf:before{background-size:100% 100%}
 }
+
+#home.falcon:before,#fighter:before{background-image:url(FALCON_ART)}
+#home #fleet{width:min(100%,105vh,980px)}
+@media(max-width:650px){#home #fleet button{white-space:normal;font-size:clamp(10px,2.49vw,14px)}#home #fleet #fighter:before{background-position:78% center}}
+@media(orientation:landscape) and (max-height:540px){#home #fleet button{font-size:2.35vh}}

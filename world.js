@@ -3,6 +3,7 @@ import {fracture} from './fracture.js';
 import {lights,groundMaterial} from './lights.js';
 import * as T from 'three';
 import {clamp} from './flight.mjs';
+import {falcon,outline} from './falcon.js';
 import {airbus} from './airbus.js';
 import {aircraft} from './plane.js';
 const C=hex=>new T.Color(hex);
@@ -388,8 +389,8 @@ export function createWorld(canvas){
  const rain=new T.LineSegments(drops,new T.LineBasicMaterial({color:0xc8e4ff,transparent:true,opacity:.41,depthWrite:false}));
  const flakes=new T.Points(drops,new T.PointsMaterial({size:.105,color:0xffffff,transparent:true,opacity:.84,depthWrite:false}));
  rain.frustumCulled=flakes.frustumCulled=false;scene.add(rain,flakes);
- const cessna=aircraft(),jet=airbus(),gulf=airbus(true);scene.add(cessna,jet,gulf);
- const illuminate=lights(scene,cessna,jet,gulf);
+ const cessna=aircraft(),jet=airbus(),gulf=airbus(true),fighter=falcon();scene.add(cessna,jet,gulf,fighter);
+ const illuminate=lights(scene,cessna,jet,gulf,fighter);
  const shadow=new T.Group(),mat=new T.MeshBasicMaterial({color:0x121724,transparent:true,depthWrite:false});
  for(const [w,l,z] of [[10.9,1.5,0],[1.4,7,.4],[3.8,.9,4]]){
  const m=new T.Mesh(new T.PlaneGeometry(w,l),mat);m.rotation.x=-Math.PI/2;m.position.z=z;shadow.add(m)}
@@ -412,6 +413,12 @@ export function createWorld(canvas){
   gc.fill();gc.restore()
  }
  const gulfMask=new T.CanvasTexture(canvasG);
+ const canvasF=mask.cloneNode(),fc=canvasF.getContext('2d');
+ fc.translate(512,512);fc.scale(48,48);fc.shadowBlur=5;fc.shadowColor='black';
+ for(const side of [-1,1]){
+  fc.beginPath();for(const [x,z] of outline)fc.lineTo(side*x,z);fc.fill()
+ }
+ const falconMask=new T.CanvasTexture(canvasF);
  // A fixed pool, positioned from the recorded contact so replay follows the same tracks.
  const puff=document.createElement('canvas');puff.width=puff.height=96;
  const ctx2=puff.getContext('2d'),fade=ctx2.createRadialGradient(48,48,0,48,48,48);
@@ -431,8 +438,8 @@ export function createWorld(canvas){
    const a=burst?age:(age+(k-10)*.055)%1.1;
    p.visible=age>=0&&!f.belly&&(f.ground||broken||f.bouncing)&&(burst?a<1.65:!broken&&a<=age&&speed>0);
    if(!p.visible)return;
-   const size=(f.jet?1:.55)*(side===f.flat?1.9:1)*(1+(f.wet||0)*.64),axle=f.jet===2?1.74:f.jet?1.98:.38;
-   const track=f.jet===2?2.33:f.jet?3.79:1.15;
+   const size=(f.jet?1:.55)*(side===f.flat?1.9:1)*(1+(f.wet||0)*.64),axle=f.jet===3?.98:f.jet===2?1.74:f.jet?1.98:.38;
+   const track=f.jet===3?1.18:f.jet===2?2.33:f.jet?3.79:1.15;
    const spread=Math.sin(i*13.73),drift=Math.cos(i*7.1);
    const radius=size*(burst?1.18+Math.sqrt(a)*5.4:(.66+3.1*a)*(.6+.4*speed))*(1+.16*spread);
    const trail=burst?-t.s-t.v*.16*(1-Math.exp(-3*a)):-f.s+f.v*a*.91;
@@ -470,18 +477,18 @@ export function createWorld(canvas){
  function wreckage(f,age){
   debris.visible=!!f.skid;
   if(!debris.visible)return;
-  const j=f.jet,g=j===2,t=f.touch,track=g?2.33:j?3.79:1.15,mainZ=g?1.74:j?1.98:.38;
+  const j=f.jet,g=j===2,t=f.touch,track=j===3?1.18:g?2.33:j?3.79:1.15,mainZ=j===3?.98:g?1.74:j?1.98:.38;
   function loose(m,i,leg){
    const nose=leg?i===2:i>=4,side=i%2?1:-1;
    const dt=age-(nose?.38:.12)-.024*(i%3);
-   m.visible=!f.belly&&(!f.brokenSide||!nose&&side===f.brokenSide)&&dt>=0&&(leg||j||i<2||i===4);
+   m.visible=!f.belly&&(!f.brokenSide||!nose&&side===f.brokenSide)&&dt>=0&&(leg||j&&j!==3||i<2||i===4);
    if(!m.visible)return;
-   const r=leg?.13:nose?(g?.265:j?.37:.19):(g?.405:j?.578:.23);
+   const r=leg?.13:nose?(j===3?.232:g?.265:j?.37:.19):(j===3?.323:g?.405:j?.578:.23);
    const duration=1.4+.22*i+(leg?.35:0),p=Math.min(1,dt/duration);
    const travel=duration*(p-.5*p*p);
    const bounce=Math.abs(Math.sin(dt*(6.7+i*.65)))*Math.exp(-dt*1.53);
    const x=t.x+side*((nose?0:track)+(leg?3:4+i*.75)*travel);
-   const z=-t.s+(nose?(g?-10.05:j?-13.12:-2.22):mainZ)-t.v*((age-dt)+travel*(leg?.51:.66));
+   const z=-t.s+(nose?(j===3?-3.42:g?-10.05:j?-13.12:-2.22):mainZ)-t.v*((age-dt)+travel*(leg?.51:.66));
    m.rotation.set(travel*(leg?12:28),p*i*2,side*(leg?Math.PI/2+4*Math.PI*p:Math.PI*.5*p+4*Math.PI*p));
    if(leg)m.scale.y=j?1.5:.65;else m.scale.setScalar(r);
    m.position.set(x,r*(leg?1:1-.66*p)+bounce*(leg?1.4:2.6),z)
@@ -509,8 +516,8 @@ export function createWorld(canvas){
   W=innerWidth;H=innerHeight;renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix()
  }
  const {x,h,s,pitch,roll,vx}=f;
- const j=f.jet,g=j===2,plane=g?gulf:j?jet:cessna,scale=g?2.63:j?3.28:1;
- cessna.visible=!first&&!j;jet.visible=!first&&j===true;gulf.visible=!first&&g;
+ const j=f.jet,g=j===2,plane=j===3?fighter:g?gulf:j?jet:cessna,scale=j===3?1.05:g?2.63:j?3.28:1;
+ fighter.visible=!first&&j===3;cessna.visible=!first&&!j;jet.visible=!first&&j===true;gulf.visible=!first&&g;
  if(currentMap!==(f.map||4)){
  for(const tile of terrain){scene.remove(tile);tile.geometry.dispose();tile.material.dispose()}
  terrain.length=0;currentMap=f.map||4;valley(scene,u,terrain,currentMap)
@@ -525,12 +532,12 @@ export function createWorld(canvas){
  wreckage(f,age);
  const crush=clamp(age/.54,0,1);
  const collapse=broken?crush*crush*(3-2*crush)+.14*Math.sin(14*age)*Math.exp(-3*age):0;
- const compression=broken?(g?.98:j?.92:.64)*collapse:f.ground&&f.touch?(j?.135:.047)*(1-Math.exp(-10*age))+
+ const compression=broken?(j===3?.56:g?.98:j?.92:.64)*collapse:f.ground&&f.touch?(j?.135:.047)*(1-Math.exp(-10*age))+
   Math.min(j?.31:.085,f.touch.sink*(j?.23:.078))*Math.exp(-4.5*age)*Math.sin(11*age):0;
- plane.position.set(x,h+(g?2.52:j?4.1:1.25)-compression+(f.ground?(g?1.74:j?1.98:.38)*Math.sin(pitch):0),-s);
+ plane.position.set(x,h+(j===3?1.63:g?2.52:j?4.1:1.25)-compression+(f.ground?(j===3?.98:g?1.74:j?1.98:.38)*Math.sin(pitch):0),-s);
  plane.rotation.set(pitch,-Math.atan2(vx,Math.max(f.v,20))*.72,-roll,'YXZ');
  plane.userData.move({...f,compression,collapse});
- shadow.visible=!j;jetShade.visible=!!j;jetShade.material.map=g?gulfMask:busMask;
+ shadow.visible=!j;jetShade.visible=!!j;jetShade.scale.setScalar(j===3?.5:1);jetShade.material.map=j===3?falconMask:g?gulfMask:busMask;
  jetShade.position.set(x-(h+3.4)*.55,.041,-s-(h+3.4)*.32);
  jetShade.rotation.order='YXZ';jetShade.rotation.y=plane.rotation.y;
  jetShade.material.opacity=(dusk===2?.35:.78)*Math.exp(-h*.052);
@@ -554,7 +561,7 @@ export function createWorld(canvas){
  const fall=f.strike?Math.max(0,h-4.9*finish*finish):0;
  if(f.end==='tail'){
   plane.rotation.x=pitch;
-  plane.position.y=(g?2.52:j?4.1:1.25)+(g?1.74:j?1.98:.38)*Math.sin(pitch);
+  plane.position.y=(j===3?1.63:g?2.52:j?4.1:1.25)+(j===3?.98:g?1.74:j?1.98:.38)*Math.sin(pitch);
  }else if(impact&&!broken){
   plane.position.y=fall+.78*scale;
   plane.rotation.z=f.end==='wing'?-(f.strike?.side||Math.sign(roll)||1)*.38:.17;plane.rotation.x=-.115;
@@ -578,7 +585,7 @@ export function createWorld(canvas){
   camera.position.lerp(from,1-k);camera.lookAt(look);camera.quaternion.slerp(rotation,k);
  }
  }else if(first){
- camera.position.set(x,h+(g?3.1:j?5.5:1.87),-s-(g?11.8:j?15:1.3));camera.rotation.set(-.072+pitch*.7,-vx*.017,-roll*.73,'YXZ');
+ camera.position.set(x,h+(j===3?2.58:g?3.1:j?5.5:1.87),-s-(j===3?3.9:g?11.8:j?15:1.3));camera.rotation.set(-.072+pitch*.7,-vx*.017,-roll*.73,'YXZ');
  }else{
  camera.position.set(x-vx*.25,h+1.25*scale+distance*.236,-s+distance);
  camera.rotation.set(-.128+pitch*.48,-vx*.009,-roll*.21,'YXZ');
@@ -604,9 +611,9 @@ export function createWorld(canvas){
   camera.clearViewOffset()
  }else if(f.inspect){
   const {az,el,zoom}=f.inspect;
-  const dist=Math.max(38,66/camera.aspect,78*Math.sin(el)+12*Math.cos(el))*zoom*(g?.81:1);
-  camera.position.set(x+dist*Math.sin(az)*Math.cos(el),(g?2.8:4.3)+dist*Math.sin(el),-s+dist*Math.cos(az)*Math.cos(el));
-  camera.lookAt(x,g?2.8:4.3,-s);
+  const dist=Math.max(38,66/camera.aspect,78*Math.sin(el)+12*Math.cos(el))*zoom*(j===3?.415:g?.81:1);
+  camera.position.set(x+dist*Math.sin(az)*Math.cos(el),(j===3?1.94:g?2.8:4.3)+dist*Math.sin(el),-s+dist*Math.cos(az)*Math.cos(el));
+  camera.lookAt(x,j===3?1.94:g?2.8:4.3,-s);
   camera.clearViewOffset();
  }else if(f.preview){
   const wide=camera.aspect>1.12;
